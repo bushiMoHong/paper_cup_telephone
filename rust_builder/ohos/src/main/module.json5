@@ -1,0 +1,10 @@
+{
+  "module": {
+    "name": "rust_lib_paper_cup_telephone",
+    "type": "har",
+    "deviceTypes": [
+      "default",
+      "tablet"
+    ]
+  }
+}
