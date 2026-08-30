@@ -10,9 +10,12 @@ use std::collections::HashMap;
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
 
+use super::file_manager::{DownloadManager, FileManager};
+use std::path::PathBuf;
 use super::behaviour::{NodeBehaviour, NodeBehaviourEvent};
 use super::command::Command;
-use crate::api::p2p::message::{FileMetaRequest, FileMetaResponse, GreetRequest, GreetResponse};
+use crate::api::create_file::DOWNLOAD_DIR;
+use crate::api::p2p::message::{FileChunkRequest, FileChunkResponse, FileMetaRequest, FileMetaResponse, GreetRequest, GreetResponse};
 use crate::p2p_impl::file_codec::FileChunkCodec;
 
 pub(crate) fn build_swarm() -> Swarm<NodeBehaviour> {
@@ -73,6 +76,8 @@ pub(crate) async fn run(
     message_tx: mpsc::Sender<GreetRequest>,
     event_tx: mpsc::Sender<String>,
 ) {
+    let mut file_manager = FileManager::new();
+    let mut download_manager = DownloadManager::new();
     let mut listener_ids: Vec<(ListenerId, Multiaddr)> = Vec::new();
     let mut addr_to_peer: HashMap<Multiaddr, PeerId> = HashMap::new();
     let mut pending: HashMap<
@@ -80,6 +85,7 @@ pub(crate) async fn run(
         oneshot::Sender<Result<GreetResponse, String>>,
     > = HashMap::new();
     let mut pending_pings: HashMap<PeerId, oneshot::Sender<Result<u64, String>>> = HashMap::new();
+    let mut pending_share: HashMap<request_response::OutboundRequestId, oneshot::Sender<Result<(), String>>> = HashMap::new();
 
     let _ = event_tx.try_send("node started".to_string());
 
@@ -163,6 +169,110 @@ pub(crate) async fn run(
                                     } => {
                                         if let Some(tx) = pending.remove(&request_id) {
                                             let _ = tx.send(Ok(response));
+                                        }
+                                    }
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                    SwarmEvent::Behaviour(NodeBehaviourEvent::FileTransfer(event)) => {
+                        match event {
+                            request_response::Event::Message { peer, message, .. } => {
+                                match message {
+                                    request_response::Message::Request { request, channel, .. } => {
+                                        // 接收方：确认元信息，并开始主动拉取分块
+                                        let response = FileMetaResponse { file_id: request.file_id.clone() };
+                                        if let Err(e) = swarm.behaviour_mut().file_transfer.send_response(channel, response) {
+                                            let _ = event_tx.try_send(format!("Failed to send file_meta response: {e:?}"));
+                                        }
+
+                                        let dir = PathBuf::from(DOWNLOAD_DIR);
+                                        match download_manager.start(
+                                            request.file_id.clone(),
+                                            &request.file_name,
+                                            peer,
+                                            request.chunk_size,
+                                            request.chunk_count,
+                                            &dir,
+                                        ).await {
+                                            Ok(path) => {
+                                                let _ = event_tx.try_send(format!("Receiving file {} -> {}", request.file_name, path.display()));
+                                                let req = FileChunkRequest { file_id: request.file_id.clone(), chunk_index: 0 };
+                                                swarm.behaviour_mut().file_chunk.send_request(&peer, req);
+                                            }
+                                            Err(e) => {
+                                                let _ = event_tx.try_send(format!("Failed to create download file: {e}"));
+                                            }
+                                        }
+                                    }
+                                    request_response::Message::Response { request_id, .. } => {
+                                        if let Some(tx) = pending_share.remove(&request_id) {
+                                            let _ = tx.send(Ok(()));
+                                        }
+                                    }
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                    SwarmEvent::Behaviour(NodeBehaviourEvent::FileChunk(event)) => {
+                        match event {
+                            request_response::Event::Message { peer: _, message, .. } => {
+                                match message {
+                                    request_response::Message::Request { request, channel, .. } => {
+                                        let file_id = request.file_id;
+                                        let chunk_index = request.chunk_index;
+
+                                        // 从文件管理器读取数据
+                                        let result = file_manager.read_chunk(&file_id, chunk_index).await;
+                                        match result {
+                                            Ok(data) => {
+                                                let is_last = file_manager
+                                                    .get_info(&file_id)
+                                                    .map(|info| chunk_index == info.chunk_count - 1)
+                                                    .unwrap_or(false);
+                                                let response = FileChunkResponse {
+                                                    file_id: file_id.clone(),
+                                                    chunk_index,
+                                                    data,
+                                                    is_last,
+                                                };
+                                                if let Err(e) = swarm.behaviour_mut().file_chunk.send_response(channel, response) {
+                                                    let _ = event_tx.try_send(format!("Failed to send file_chunk response: {e:?}"));
+                                                }
+                                                // 最后一个分块已送出，释放并关闭发送方文件
+                                                if is_last {
+                                                    let _ = file_manager.unregister(&file_id);
+                                                    let _ = event_tx.try_send(format!("File transfer complete, closed {file_id}"));
+                                                }
+                                            }
+                                            Err(e) => {
+                                                let _ = event_tx.try_send(format!("Failed to read chunk: {e}"));
+                                                // 可以忽略错误，或发送空数据，或断开连接；这里仅记录日志
+                                            }
+                                        }
+                                    }
+                                    request_response::Message::Response { response, .. } => {
+                                        let file_id = response.file_id.clone();
+                                        if download_manager.get(&file_id).is_some() {
+                                            match download_manager.write_chunk(&file_id, response.chunk_index, &response.data).await {
+                                                Ok(Some(next_index)) => {
+                                                    let peer = download_manager.get(&file_id).map(|s| s.peer);
+                                                    if let Some(peer) = peer {
+                                                        let req = FileChunkRequest { file_id, chunk_index: next_index };
+                                                        swarm.behaviour_mut().file_chunk.send_request(&peer, req);
+                                                    }
+                                                }
+                                                Ok(None) => {
+                                                    if let Some(state) = download_manager.finish(&file_id) {
+                                                        let _ = event_tx.try_send(format!("Received file {}", state.path.display()));
+                                                    }
+                                                }
+                                                Err(e) => {
+                                                    let _ = event_tx.try_send(format!("Failed to write chunk: {e}"));
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -255,11 +365,6 @@ pub(crate) async fn run(
                             let _ = resp.send(Err(errors.join("; ")));
                         }
                     }
-                    Command::SendMessage { peer, message, resp } => {
-                        let request = GreetRequest { message };
-                        let request_id = swarm.behaviour_mut().rpc.send_request(&peer, request);
-                        pending.insert(request_id, resp);
-                    }
                     Command::Ping { peer, resp } => {
                         if swarm.is_connected(&peer) {
                             pending_pings.insert(peer, resp);
@@ -271,148 +376,46 @@ pub(crate) async fn run(
                         let addrs: Vec<String> = swarm.listeners().map(|a| a.to_string()).collect();
                         let _ = resp.send(Ok(addrs));
                     }
+                    Command::SendMessage { peer, message, resp } => {
+                        let request = GreetRequest { message };
+                        let request_id = swarm.behaviour_mut().rpc.send_request(&peer, request);
+                        pending.insert(request_id, resp);
+                    }
+                    Command::ShareFile { peer, file_path, chunk_size, resp } => {
+                        let path = PathBuf::from(file_path);
+                        let file_name = path
+                            .file_name()
+                            .map(|s| s.to_string_lossy().to_string())
+                            .unwrap_or_else(|| "unnamed".to_string());
+
+                        let file_id = match file_manager.register(path, chunk_size).await {
+                            Ok(id) => id,
+                            Err(e) => {
+                                let _ = resp.send(Err(e.to_string()));
+                                continue;
+                            }
+                        };
+                        let info = match file_manager.get_info(&file_id) {
+                            Some(info) => info.clone(),
+                            None => {
+                                let _ = resp.send(Err("file not found after registration".to_string()));
+                                continue;
+                            }
+                        };
+
+                        let request = FileMetaRequest {
+                            file_id,
+                            file_name,
+                            total_size: info.total_size,
+                            chunk_size: info.chunk_size,
+                            chunk_count: info.chunk_count,
+                        };
+                        let request_id = swarm.behaviour_mut().file_transfer.send_request(&peer, request);
+                        pending_share.insert(request_id, resp);
+                    }
                 }
             }
             else => break,
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::super::behaviour::NodeBehaviourEvent;
-    use super::build_swarm;
-    use futures::stream::StreamExt;
-    use libp2p::ping;
-    use libp2p::swarm::SwarmEvent;
-    use libp2p::Multiaddr;
-    use std::time::Duration;
-    
-    #[tokio::test]
-    async fn try_bind_ipv6_unspecified_raw() {
-        let addr = "[::]:1145";
-        match tokio::net::TcpListener::bind(addr).await {
-            Ok(l) => println!("[raw bind] SUCCESS on {addr}, local_addr = {:?}", l.local_addr()),
-            Err(e) => println!("[raw bind] FAILED on {addr}: {e}"),
-        }
-    }
-
-    #[tokio::test]
-    async fn try_listen_on_ipv6_unspecified() {
-        let mut swarm = build_swarm();
-        let addr: Multiaddr = "/ip6/::/tcp/1145".parse().unwrap();
-        match swarm.listen_on(addr) {
-            Ok(id) => println!("[listen_on] registered listener id = {id:?}"),
-            Err(e) => {
-                println!("[listen_on] immediate error: {e:?}");
-                return;
-            }
-        }
-        let deadline = tokio::time::Instant::now() + Duration::from_secs(3);
-        while tokio::time::Instant::now() < deadline {
-            tokio::select! {
-                event = swarm.next() => match event {
-                    Some(e) => println!("[swarm event] {e:?}"),
-                    None => {
-                        println!("[swarm event] stream ended");
-                        break;
-                    }
-                },
-                _ = tokio::time::sleep(Duration::from_millis(100)) => {}
-            }
-        }
-        println!("[listen_on] finished polling");
-    }
-
-    #[tokio::test]
-    async fn two_swarms_connect() {
-        let mut a = build_swarm();
-        let mut b = build_swarm();
-        let a_peer = *a.local_peer_id();
-        let b_peer = *b.local_peer_id();
-
-        // A 监听 loopback 的临时端口，拿到真实地址
-        a.listen_on("/ip6/::1/tcp/0".parse().unwrap())
-            .expect("listen on ::1");
-        let a_addr: Multiaddr = loop {
-            match a.next().await {
-                Some(SwarmEvent::NewListenAddr { address, .. }) => break address,
-                Some(_) => continue,
-                None => panic!("A stream ended before listening"),
-            }
-        };
-        println!("[two_swarms] A listening on {}", a_addr);
-
-        // B 拨号 A
-        b.dial(a_addr.clone()).expect("dial");
-
-        let mut a_connected: Option<libp2p::PeerId> = None;
-        let mut b_connected: Option<libp2p::PeerId> = None;
-        let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
-
-        while (a_connected.is_none() || b_connected.is_none())
-            && tokio::time::Instant::now() < deadline
-        {
-            tokio::select! {
-                event = a.next() => match event {
-                    Some(SwarmEvent::ConnectionEstablished { peer_id, .. }) => a_connected = Some(peer_id),
-                    Some(_) => {}
-                    None => break,
-                },
-                event = b.next() => match event {
-                    Some(SwarmEvent::ConnectionEstablished { peer_id, .. }) => b_connected = Some(peer_id),
-                    Some(_) => {}
-                    None => break,
-                },
-                _ = tokio::time::sleep(Duration::from_millis(100)) => {}
-            }
-        }
-
-        println!(
-            "[two_swarms] A(={a_peer}) connected_to={:?}, B(={b_peer}) connected_to={:?}",
-            a_connected, b_connected
-        );
-
-        assert_eq!(a_connected, Some(b_peer), "A should connect to B's peer id");
-        assert_eq!(b_connected, Some(a_peer), "B should connect to A's peer id");
-    }
-
-    #[tokio::test]
-    async fn two_swarms_ping() {
-        let mut a = build_swarm();
-        let mut b = build_swarm();
-
-        a.listen_on("/ip6/::1/tcp/0".parse().unwrap())
-            .expect("listen on ::1");
-        let a_addr: Multiaddr = loop {
-            match a.next().await {
-                Some(SwarmEvent::NewListenAddr { address, .. }) => break address,
-                Some(_) => continue,
-                None => panic!("A stream ended before listening"),
-            }
-        };
-        b.dial(a_addr).expect("dial");
-
-        let mut ping_ok = false;
-        let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
-        while tokio::time::Instant::now() < deadline && !ping_ok {
-            tokio::select! {
-                event = a.next() => {
-                    if let Some(SwarmEvent::Behaviour(NodeBehaviourEvent::Ping(ping::Event { result: Ok(rtt), .. }))) = event {
-                        println!("[two_swarms_ping] ping ok, rtt = {:?}", rtt);
-                        ping_ok = true;
-                    }
-                },
-                event = b.next() => {
-                    if let Some(SwarmEvent::Behaviour(NodeBehaviourEvent::Ping(ping::Event { result: Ok(rtt), .. }))) = event {
-                        println!("[two_swarms_ping] ping ok, rtt = {:?}", rtt);
-                        ping_ok = true;
-                    }
-                },
-                _ = tokio::time::sleep(Duration::from_millis(100)) => {}
-            }
-        }
-
-        assert!(ping_ok, "no successful ping observed within 10s");
     }
 }

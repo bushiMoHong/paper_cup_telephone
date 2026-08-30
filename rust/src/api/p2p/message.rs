@@ -14,8 +14,9 @@ pub struct GreetResponse {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FileMetaRequest {
     pub file_id: String,
+    pub file_name: String,
     pub total_size: u64,
-    pub chunk_size: u32,   // 2MB
+    pub chunk_size: u64,   // 2MB
     pub chunk_count: u64,
 }
 

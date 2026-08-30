@@ -34,6 +34,12 @@ abstract class P2PNode implements RustOpaqueInterface {
     required String message,
   });
 
+  Future<void> shareFile({
+    required String filePath,
+    required BigInt chunkSize,
+    required String peer,
+  });
+
   static P2PNode start() => RustLib.instance.api.crateApiP2PNodeP2PNodeStart();
 
   Future<void> startListening({required List<String> addrs});

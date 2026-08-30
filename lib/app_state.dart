@@ -1,9 +1,33 @@
 import 'package:flutter/foundation.dart';
 import 'package:paper_cup_telephone/src/rust/api/p2p/node.dart';
 
+import 'models/selected_item.dart';
+
 class AppState extends ChangeNotifier {
   AppState._();
   static final AppState instance = AppState._();
+
+  final List<SelectedItem> selectedItems = [];
+
+  void addSelectedItem(SelectedItem item) {
+    selectedItems.add(item);
+    notifyListeners();
+  }
+
+  void addSelectedItems(List<SelectedItem> items) {
+    selectedItems.addAll(items);
+    notifyListeners();
+  }
+
+  void removeSelectedItem(SelectedItem item) {
+    selectedItems.remove(item);
+    notifyListeners();
+  }
+
+  void clearSelectedItems() {
+    selectedItems.clear();
+    notifyListeners();
+  }
 
   final P2PNode node = P2PNode.start();
 

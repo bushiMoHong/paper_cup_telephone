@@ -26,16 +26,22 @@ pub(crate) enum Command {
     DisconnectAll {
         resp: oneshot::Sender<Result<(), String>>,
     },
-    SendMessage {
-        peer: PeerId,
-        message: String,
-        resp: oneshot::Sender<Result<GreetResponse, String>>,
-    },
     Ping {
         peer: PeerId,
         resp: oneshot::Sender<Result<u64, String>>,
     },
     GetListenAddrs {
         resp: oneshot::Sender<Result<Vec<String>, String>>,
+    },
+    SendMessage {
+        peer: PeerId,
+        message: String,
+        resp: oneshot::Sender<Result<GreetResponse, String>>,
+    },
+    ShareFile {
+        peer: PeerId,
+        file_path: String,
+        chunk_size: u64,
+        resp: oneshot::Sender<Result<(), String>>,  
     },
 }

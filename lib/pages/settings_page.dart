@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:paper_cup_telephone/app_state.dart';
 import 'package:paper_cup_telephone/src/rust/api/create_file.dart';
 import 'package:paper_cup_telephone/src/rust/api/get_ipv6.dart';
@@ -92,8 +93,11 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Future<void> _testFile() async {
     try {
+      const platform = MethodChannel('samples.flutter.dev/downloadplugin');
+      await platform.invokeMethod<String>('getDownloadPermission');
+
       await testFile();
-      _toast('写入下载目录成功');
+      _toast('Rust 写入下载目录成功');
     } catch (e) {
       _toast('写入下载目录失败: $e');
     }

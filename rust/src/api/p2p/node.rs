@@ -88,15 +88,11 @@ impl P2pNode {
 
     pub async fn ping(&self, peer: String) -> Result<u64, String> {
         let peer = parse_peer_id(&peer)?;
-        match tokio::time::timeout(
+        tokio::time::timeout(
             std::time::Duration::from_secs(6),
             self.request(|resp| Command::Ping { peer, resp }),
         )
-        .await
-        {
-            Ok(result) => result,
-            Err(_) => Err("ping timeout".to_string()),
-        }
+            .await.unwrap_or_else(|_| Err("ping timeout".to_string()))
     }
 
     pub async fn listen_addrs(&self) -> Result<Vec<String>, String> {
@@ -121,6 +117,11 @@ impl P2pNode {
             .await
             .map_err(|_| "node stopped".to_string())?;
         rx.await.map_err(|_| "node stopped".to_string())?
+    }
+    
+    pub async fn share_file(&self, file_path: String, chunk_size: u64, peer: String) -> Result<(), String> {
+        let peer = parse_peer_id(&peer)?;
+        self.request(|resp| Command::ShareFile { peer, file_path, chunk_size, resp }).await
     }
 }
 
