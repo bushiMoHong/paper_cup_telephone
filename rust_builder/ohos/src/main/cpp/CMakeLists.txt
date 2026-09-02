@@ -18,5 +18,13 @@ if (NOT DEFINED FLUTTER_TARGET_PLATFORM)
     endif()
         message(STATUS "Detected OpenHarmony platform: ${FLUTTER_TARGET_PLATFORM}")
 endif()
+# cargokit.cmake reads the OHOS native SDK path from $ENV{OHOS_SDK_HOME}, but
+# shell environment variables are not reliably forwarded to the CMake process
+# (and are not tracked as configure inputs). hvigor always provides the SDK
+# path as the OHOS_SDK_NATIVE CMake variable, so forward it explicitly.
+# 解决llvm/bin/clang找不到的问题
+if (DEFINED OHOS_SDK_NATIVE)
+    set(ENV{OHOS_SDK_HOME} "${OHOS_SDK_NATIVE}")  # 设置正确的路径
+endif()
 include("../../../../cargokit/cmake/cargokit.cmake")
 apply_cargokit(${PROJECT_NAME} ../../../../../rust rust_lib_paper_cup_telephone "")

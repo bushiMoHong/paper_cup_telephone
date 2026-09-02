@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 use tokio::fs::File;
 use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt, SeekFrom};
 use std::io;
@@ -16,6 +17,10 @@ pub struct FileInfo {
 	pub total_size: u64,
 	pub chunk_size: u64,
 	pub chunk_count: u64,
+	pub file_name: String,
+	pub peer: PeerId,
+	pub path: PathBuf,
+	pub last_progress_emit: Instant,
 }
 
 /// 文件管理器：维护 file_id → 文件信息
@@ -30,18 +35,18 @@ impl FileManager {
 	}
 	
 	/// 注册文件，计算大小和分块数
-	pub async fn register(&mut self, path: PathBuf, chunk_size: u64) -> io::Result<String> {
+	pub async fn register(&mut self, path: PathBuf, file_name: String, peer: PeerId, chunk_size: u64) -> io::Result<String> {
 		let metadata = tokio::fs::metadata(&path).await?;
 		if !metadata.is_file() {
 			return Err(io::Error::new(io::ErrorKind::InvalidInput, "not a file"));
 		}
 		let total_size = metadata.len();
 		let chunk_count = (total_size + chunk_size as u64 - 1) / chunk_size as u64;
-		
+
 		// 打开文件，准备后续分块读取
 		let file = File::open(&path).await?;
 		let file_handle = Arc::new(Mutex::new(file));
-		
+
 		let file_id = Uuid::new_v4().to_string();
 		self.files.insert(
 			file_id.clone(),
@@ -50,6 +55,10 @@ impl FileManager {
 				total_size,
 				chunk_size,
 				chunk_count,
+				file_name,
+				peer,
+				path,
+				last_progress_emit: Instant::now(),
 			},
 		);
 		Ok(file_id)
@@ -89,6 +98,23 @@ impl FileManager {
 	pub fn unregister(&mut self, file_id: &str) -> Option<FileInfo> {
 		self.files.remove(file_id)
 	}
+
+	/// 节流进度查询：距上次上报不足 interval 则返回 None；否则更新时间戳，
+	/// 返回 (transferred, total, file_name)。
+	pub fn throttled_progress(
+		&mut self,
+		file_id: &str,
+		transferred: u64,
+		interval: Duration,
+	) -> Option<(u64, u64, String)> {
+		let info = self.files.get_mut(file_id)?;
+		let now = Instant::now();
+		if now - info.last_progress_emit < interval {
+			return None;
+		}
+		info.last_progress_emit = now;
+		Some((transferred.min(info.total_size), info.total_size, info.file_name.clone()))
+	}
 }
 
 /// 接收方下载状态
@@ -97,8 +123,11 @@ pub struct DownloadState {
 	pub peer: PeerId,
 	pub chunk_size: u64,
 	pub chunk_count: u64,
+	pub total_size: u64,
+	pub file_name: String,
 	pub next_index: u64,
 	pub path: PathBuf,
+	pub last_progress_emit: Instant,
 }
 
 /// 接收方下载管理器：维护 file_id → 正在接收的文件
@@ -120,6 +149,7 @@ impl DownloadManager {
 		peer: PeerId,
 		chunk_size: u64,
 		chunk_count: u64,
+		total_size: u64,
 		dir: &Path,
 	) -> io::Result<PathBuf> {
 		tokio::fs::create_dir_all(dir).await?;
@@ -132,8 +162,11 @@ impl DownloadManager {
 				peer,
 				chunk_size,
 				chunk_count,
+				total_size,
+				file_name: file_name.to_string(),
 				next_index: 0,
 				path: path.clone(),
+				last_progress_emit: Instant::now(),
 			},
 		);
 		Ok(path)
@@ -170,5 +203,22 @@ impl DownloadManager {
 
 	pub fn finish(&mut self, file_id: &str) -> Option<DownloadState> {
 		self.downloads.remove(file_id)
+	}
+
+	/// 节流进度查询：距上次上报不足 interval 则返回 None；否则更新时间戳，
+	/// 返回 (transferred, total, file_name)。
+	pub fn throttled_progress(
+		&mut self,
+		file_id: &str,
+		interval: Duration,
+	) -> Option<(u64, u64, String)> {
+		let state = self.downloads.get_mut(file_id)?;
+		let now = Instant::now();
+		if now - state.last_progress_emit < interval {
+			return None;
+		}
+		state.last_progress_emit = now;
+		let transferred = (state.next_index * state.chunk_size).min(state.total_size);
+		Some((transferred, state.total_size, state.file_name.clone()))
 	}
 }

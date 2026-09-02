@@ -51,13 +51,28 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String dco_decode_String(dynamic raw);
 
   @protected
+  FileTransferRecord dco_decode_box_autoadd_file_transfer_record(dynamic raw);
+
+  @protected
   GreetRequest dco_decode_box_autoadd_greet_request(dynamic raw);
+
+  @protected
+  TransferProgress dco_decode_box_autoadd_transfer_progress(dynamic raw);
+
+  @protected
+  FileTransferRecord dco_decode_file_transfer_record(dynamic raw);
 
   @protected
   GreetRequest dco_decode_greet_request(dynamic raw);
 
   @protected
   GreetResponse dco_decode_greet_response(dynamic raw);
+
+  @protected
+  int dco_decode_i_32(dynamic raw);
+
+  @protected
+  PlatformInt64 dco_decode_i_64(dynamic raw);
 
   @protected
   List<String> dco_decode_list_String(dynamic raw);
@@ -72,7 +87,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String? dco_decode_opt_String(dynamic raw);
 
   @protected
+  FileTransferRecord? dco_decode_opt_box_autoadd_file_transfer_record(
+    dynamic raw,
+  );
+
+  @protected
   GreetRequest? dco_decode_opt_box_autoadd_greet_request(dynamic raw);
+
+  @protected
+  TransferProgress? dco_decode_opt_box_autoadd_transfer_progress(dynamic raw);
+
+  @protected
+  TransferDirection dco_decode_transfer_direction(dynamic raw);
+
+  @protected
+  TransferProgress dco_decode_transfer_progress(dynamic raw);
 
   @protected
   BigInt dco_decode_u_64(dynamic raw);
@@ -108,7 +137,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String sse_decode_String(SseDeserializer deserializer);
 
   @protected
+  FileTransferRecord sse_decode_box_autoadd_file_transfer_record(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   GreetRequest sse_decode_box_autoadd_greet_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  TransferProgress sse_decode_box_autoadd_transfer_progress(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  FileTransferRecord sse_decode_file_transfer_record(
     SseDeserializer deserializer,
   );
 
@@ -117,6 +161,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   GreetResponse sse_decode_greet_response(SseDeserializer deserializer);
+
+  @protected
+  int sse_decode_i_32(SseDeserializer deserializer);
+
+  @protected
+  PlatformInt64 sse_decode_i_64(SseDeserializer deserializer);
 
   @protected
   List<String> sse_decode_list_String(SseDeserializer deserializer);
@@ -131,9 +181,25 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String? sse_decode_opt_String(SseDeserializer deserializer);
 
   @protected
+  FileTransferRecord? sse_decode_opt_box_autoadd_file_transfer_record(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   GreetRequest? sse_decode_opt_box_autoadd_greet_request(
     SseDeserializer deserializer,
   );
+
+  @protected
+  TransferProgress? sse_decode_opt_box_autoadd_transfer_progress(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  TransferDirection sse_decode_transfer_direction(SseDeserializer deserializer);
+
+  @protected
+  TransferProgress sse_decode_transfer_progress(SseDeserializer deserializer);
 
   @protected
   BigInt sse_decode_u_64(SseDeserializer deserializer);
@@ -146,9 +212,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BigInt sse_decode_usize(SseDeserializer deserializer);
-
-  @protected
-  int sse_decode_i_32(SseDeserializer deserializer);
 
   @protected
   bool sse_decode_bool(SseDeserializer deserializer);
@@ -178,8 +241,26 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_String(String self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_file_transfer_record(
+    FileTransferRecord self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_greet_request(
     GreetRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_transfer_progress(
+    TransferProgress self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_file_transfer_record(
+    FileTransferRecord self,
     SseSerializer serializer,
   );
 
@@ -188,6 +269,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_greet_response(GreetResponse self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_i_32(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
@@ -208,8 +295,32 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_opt_String(String? self, SseSerializer serializer);
 
   @protected
+  void sse_encode_opt_box_autoadd_file_transfer_record(
+    FileTransferRecord? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_greet_request(
     GreetRequest? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_transfer_progress(
+    TransferProgress? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_transfer_direction(
+    TransferDirection self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_transfer_progress(
+    TransferProgress self,
     SseSerializer serializer,
   );
 
@@ -224,9 +335,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_usize(BigInt self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_i_32(int self, SseSerializer serializer);
 
   @protected
   void sse_encode_bool(bool self, SseSerializer serializer);

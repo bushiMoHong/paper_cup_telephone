@@ -1,10 +1,12 @@
 import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:paper_cup_telephone/app_state.dart';
 import 'package:paper_cup_telephone/db/database_helper.dart';
-import 'package:paper_cup_telephone/src/rust/api/p2p/model/message.dart';
+import 'package:paper_cup_telephone/models/message_record.dart';
+import 'package:paper_cup_telephone/pages/history_page.dart';
+import 'package:paper_cup_telephone/src/rust/api/p2p/node.dart';
 import 'package:paper_cup_telephone/utils/multiaddr.dart';
+import '../widgets/transfer_progress_tile.dart';
 
 class ReceivePage extends StatefulWidget {
   const ReceivePage({super.key});
@@ -14,20 +16,16 @@ class ReceivePage extends StatefulWidget {
 }
 
 class _ReceivePageState extends State<ReceivePage> {
-  final List<Message> _messages = [];
-  List<String> _peers = [];
-  Timer? _timer;
+  final List<MessageRecord> _messages = [];
 
   @override
   void initState() {
     super.initState();
     _startReceiving();
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) => _refreshPeers());
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
     super.dispose();
   }
 
@@ -39,13 +37,13 @@ class _ReceivePageState extends State<ReceivePage> {
 
       final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
       final from = await _currentPeerId();
-      final msg = Message(
+      final msg = MessageRecord(
         from: from,
         to: 'local',
         timestamp: now,
-        kind: MessageKind.text(content: req.message),
+        content: req.message,
       );
-      await DatabaseHelper.instance.insertMessageRecord(msg);
+      await DatabaseHelper.instance.insertMessage(msg);
       if (mounted) setState(() => _messages.add(msg));
     }
   }
@@ -56,15 +54,6 @@ class _ReceivePageState extends State<ReceivePage> {
       return peers.isNotEmpty ? peers.first : '未知对端';
     } catch (_) {
       return '未知对端';
-    }
-  }
-
-  Future<void> _refreshPeers() async {
-    try {
-      final peers = await AppState.instance.node.connectedPeers();
-      if (mounted) setState(() => _peers = peers);
-    } catch (_) {
-      // 节点尚未就绪或已停止，忽略
     }
   }
 
@@ -90,13 +79,12 @@ class _ReceivePageState extends State<ReceivePage> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
-  String _kindText(MessageKind kind) => kind.when(
-        text: (content) => content,
-        fileBlock: (fileId, blockIndex, totalBlocks, _) =>
-            '文件块 $fileId ($blockIndex/$totalBlocks)',
-        ack: (msgId) => 'ACK: $msgId',
-        fileReceived: (_, fileName, _) => '收到文件: $fileName',
-      );
+  /// 跳转到历史记录页。
+  void _openHistory() {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const HistoryPage()),
+    );
+  }
 
   String _time(int ts) {
     final t = DateTime.fromMillisecondsSinceEpoch(ts * 1000);
@@ -113,27 +101,53 @@ class _ReceivePageState extends State<ReceivePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('接收')),
+      appBar: AppBar(
+        title: const Text('接收'),
+        actions: [
+          IconButton(
+            onPressed: _openHistory,
+            icon: const Icon(Icons.history),
+            tooltip: '历史记录',
+          ),
+        ],
+      ),
       body: Column(
         children: [
           _buildBindBar(),
           _buildPeersBar(),
+          ListenableBuilder(
+            listenable: AppState.instance,
+            builder: (context, _) {
+              final items = AppState.instance.transferProgress.values
+                  .where((p) => p.direction == TransferDirection.receive)
+                  .toList();
+              if (items.isEmpty) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Column(
+                  children: [
+                    for (final p in items) TransferProgressTile(progress: p),
+                  ],
+                ),
+              );
+            },
+          ),
           const Divider(height: 1),
           Expanded(
             child: _messages.isEmpty
                 ? const Center(child: Text('暂无消息'))
                 : ListView.builder(
-                    itemCount: _messages.length,
-                    itemBuilder: (context, i) {
-                      final m = _messages[i];
-                      return ListTile(
-                        leading: const Icon(Icons.mail_outline),
-                        title: Text(_kindText(m.kind)),
-                        subtitle: Text(m.from),
-                        trailing: Text(_time(m.timestamp)),
-                      );
-                    },
-                  ),
+              itemCount: _messages.length,
+              itemBuilder: (context, i) {
+                final m = _messages[i];
+                return ListTile(
+                  leading: const Icon(Icons.mail_outline),
+                  title: Text(m.content),
+                  subtitle: Text(m.from),
+                  trailing: Text(_time(m.timestamp)),
+                );
+              },
+            ),
           ),
         ],
       ),
@@ -175,34 +189,40 @@ class _ReceivePageState extends State<ReceivePage> {
 
   Widget _buildPeersBar() {
     final scheme = Theme.of(context).colorScheme;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      color: scheme.surfaceContainerHighest,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '已连接对端 (${_peers.length})',
-            style: Theme.of(context).textTheme.titleSmall,
+    return ListenableBuilder(
+      listenable: AppState.instance,
+      builder: (context, _) {
+        final peers = AppState.instance.connectedPeers;
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          color: scheme.surfaceContainerHighest,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '已连接对端 (${peers.length})',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              const SizedBox(height: 6),
+              if (peers.isEmpty)
+                Text('未连接', style: TextStyle(color: scheme.outline))
+              else
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    for (final p in peers)
+                      Chip(
+                        label: Text(_shortPeerId(p)),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                  ],
+                ),
+            ],
           ),
-          const SizedBox(height: 6),
-          if (_peers.isEmpty)
-            Text('未连接', style: TextStyle(color: scheme.outline))
-          else
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                for (final p in _peers)
-                  Chip(
-                    label: Text(_shortPeerId(p)),
-                    visualDensity: VisualDensity.compact,
-                  ),
-              ],
-            ),
-        ],
-      ),
+        );
+      },
     );
   }
 }

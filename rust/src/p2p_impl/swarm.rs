@@ -16,6 +16,7 @@ use super::behaviour::{NodeBehaviour, NodeBehaviourEvent};
 use super::command::Command;
 use crate::api::create_file::DOWNLOAD_DIR;
 use crate::api::p2p::message::{FileChunkRequest, FileChunkResponse, FileMetaRequest, FileMetaResponse, GreetRequest, GreetResponse};
+use crate::api::p2p::node::{FileTransferRecord, TransferDirection, TransferProgress};
 use crate::p2p_impl::file_codec::FileChunkCodec;
 
 pub(crate) fn build_swarm() -> Swarm<NodeBehaviour> {
@@ -59,7 +60,7 @@ pub(crate) fn build_swarm() -> Swarm<NodeBehaviour> {
             NodeBehaviour { ping, rpc, file_transfer, file_chunk }
         })
         .expect("Failed to build behaviour")
-        .with_swarm_config(|cfg| cfg.with_idle_connection_timeout(Duration::from_secs(30)))
+        .with_swarm_config(|cfg| cfg.with_idle_connection_timeout(Duration::from_secs(300)))
         .build()
 }
 
@@ -70,11 +71,23 @@ fn peer_id_from_addr(addr: &Multiaddr) -> Option<PeerId> {
     })
 }
 
+fn current_timestamp() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
+}
+
+/// 进度上报的最小间隔。
+const PROGRESS_INTERVAL: Duration = Duration::from_millis(200);
+
 pub(crate) async fn run(
     mut swarm: Swarm<NodeBehaviour>,
     mut command_rx: mpsc::Receiver<Command>,
     message_tx: mpsc::Sender<GreetRequest>,
     event_tx: mpsc::Sender<String>,
+    file_event_tx: mpsc::Sender<FileTransferRecord>,
+    progress_tx: mpsc::Sender<TransferProgress>,
 ) {
     let mut file_manager = FileManager::new();
     let mut download_manager = DownloadManager::new();
@@ -194,10 +207,18 @@ pub(crate) async fn run(
                                             peer,
                                             request.chunk_size,
                                             request.chunk_count,
+                                            request.total_size,
                                             &dir,
                                         ).await {
                                             Ok(path) => {
                                                 let _ = event_tx.try_send(format!("Receiving file {} -> {}", request.file_name, path.display()));
+                                                let _ = progress_tx.try_send(TransferProgress {
+                                                    file_id: request.file_id.clone(),
+                                                    file_name: request.file_name.clone(),
+                                                    transferred: 0,
+                                                    total: request.total_size as i64,
+                                                    direction: TransferDirection::Receive,
+                                                });
                                                 let req = FileChunkRequest { file_id: request.file_id.clone(), chunk_index: 0 };
                                                 swarm.behaviour_mut().file_chunk.send_request(&peer, req);
                                             }
@@ -241,9 +262,37 @@ pub(crate) async fn run(
                                                 if let Err(e) = swarm.behaviour_mut().file_chunk.send_response(channel, response) {
                                                     let _ = event_tx.try_send(format!("Failed to send file_chunk response: {e:?}"));
                                                 }
+                                                // 节流上报发送进度
+                                                if let Some(info) = file_manager.get_info(&file_id) {
+                                                    let transferred = ((chunk_index + 1) * info.chunk_size).min(info.total_size);
+                                                    if let Some((transferred, total, file_name)) =
+                                                        file_manager.throttled_progress(&file_id, transferred, PROGRESS_INTERVAL)
+                                                    {
+                                                        let _ = progress_tx.try_send(TransferProgress {
+                                                            file_id: file_id.clone(),
+                                                            file_name,
+                                                            transferred: transferred as i64,
+                                                            total: total as i64,
+                                                            direction: TransferDirection::Send,
+                                                        });
+                                                    }
+                                                }
                                                 // 最后一个分块已送出，释放并关闭发送方文件
                                                 if is_last {
-                                                    let _ = file_manager.unregister(&file_id);
+                                                    if let Some(info) = file_manager.unregister(&file_id) {
+                                                        let record = FileTransferRecord {
+                                                            file_id: file_id.clone(),
+                                                            file_name: info.file_name,
+                                                            size: info.total_size as i64,
+                                                            peer: info.peer.to_string(),
+                                                            timestamp: current_timestamp(),
+                                                            direction: TransferDirection::Send,
+                                                            local_path: info.path.display().to_string(),
+                                                        };
+                                                        if file_event_tx.try_send(record).is_err() {
+                                                            let _ = event_tx.try_send("WARN: file event channel full, record dropped".to_string());
+                                                        }
+                                                    }
                                                     let _ = event_tx.try_send(format!("File transfer complete, closed {file_id}"));
                                                 }
                                             }
@@ -260,13 +309,37 @@ pub(crate) async fn run(
                                                 Ok(Some(next_index)) => {
                                                     let peer = download_manager.get(&file_id).map(|s| s.peer);
                                                     if let Some(peer) = peer {
-                                                        let req = FileChunkRequest { file_id, chunk_index: next_index };
+                                                        let req = FileChunkRequest { file_id: file_id.clone(), chunk_index: next_index };
                                                         swarm.behaviour_mut().file_chunk.send_request(&peer, req);
+                                                    }
+                                                    // 节流上报接收进度
+                                                    if let Some((transferred, total, file_name)) =
+                                                        download_manager.throttled_progress(&file_id, PROGRESS_INTERVAL)
+                                                    {
+                                                        let _ = progress_tx.try_send(TransferProgress {
+                                                            file_id: file_id.clone(),
+                                                            file_name,
+                                                            transferred: transferred as i64,
+                                                            total: total as i64,
+                                                            direction: TransferDirection::Receive,
+                                                        });
                                                     }
                                                 }
                                                 Ok(None) => {
                                                     if let Some(state) = download_manager.finish(&file_id) {
                                                         let _ = event_tx.try_send(format!("Received file {}", state.path.display()));
+                                                        let record = FileTransferRecord {
+                                                            file_id: file_id.clone(),
+                                                            file_name: state.file_name,
+                                                            size: state.total_size as i64,
+                                                            peer: state.peer.to_string(),
+                                                            timestamp: current_timestamp(),
+                                                            direction: TransferDirection::Receive,
+                                                            local_path: state.path.display().to_string(),
+                                                        };
+                                                        if file_event_tx.try_send(record).is_err() {
+                                                            let _ = event_tx.try_send("WARN: file event channel full, record dropped".to_string());
+                                                        }
                                                     }
                                                 }
                                                 Err(e) => {
@@ -388,7 +461,7 @@ pub(crate) async fn run(
                             .map(|s| s.to_string_lossy().to_string())
                             .unwrap_or_else(|| "unnamed".to_string());
 
-                        let file_id = match file_manager.register(path, chunk_size).await {
+                        let file_id = match file_manager.register(path, file_name.clone(), peer.clone(), chunk_size).await {
                             Ok(id) => id,
                             Err(e) => {
                                 let _ = resp.send(Err(e.to_string()));
@@ -402,6 +475,13 @@ pub(crate) async fn run(
                                 continue;
                             }
                         };
+                        let _ = progress_tx.try_send(TransferProgress {
+                            file_id: file_id.clone(),
+                            file_name: file_name.clone(),
+                            transferred: 0,
+                            total: info.total_size as i64,
+                            direction: TransferDirection::Send,
+                        });
 
                         let request = FileMetaRequest {
                             file_id,

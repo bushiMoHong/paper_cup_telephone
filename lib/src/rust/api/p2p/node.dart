@@ -8,6 +8,7 @@ import 'message.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `parse_multiaddr`, `parse_peer_id`, `request`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `fmt`, `fmt`, `fmt`
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<P2pNode>>
 abstract class P2PNode implements RustOpaqueInterface {
@@ -23,7 +24,11 @@ abstract class P2PNode implements RustOpaqueInterface {
 
   Future<String?> nextEvent();
 
+  Future<FileTransferRecord?> nextFileEvent();
+
   Future<GreetRequest?> nextMessage();
+
+  Future<TransferProgress?> nextTransferProgress();
 
   String peerId();
 
@@ -45,4 +50,87 @@ abstract class P2PNode implements RustOpaqueInterface {
   Future<void> startListening({required List<String> addrs});
 
   Future<void> stopListening({required List<String> addrs});
+}
+
+/// 文件传输完成记录：传输结束后由 swarm 发送给 Dart 落库。
+class FileTransferRecord {
+  final String fileId;
+  final String fileName;
+  final PlatformInt64 size;
+  final String peer;
+  final PlatformInt64 timestamp;
+  final TransferDirection direction;
+  final String localPath;
+
+  const FileTransferRecord({
+    required this.fileId,
+    required this.fileName,
+    required this.size,
+    required this.peer,
+    required this.timestamp,
+    required this.direction,
+    required this.localPath,
+  });
+
+  @override
+  int get hashCode =>
+      fileId.hashCode ^
+      fileName.hashCode ^
+      size.hashCode ^
+      peer.hashCode ^
+      timestamp.hashCode ^
+      direction.hashCode ^
+      localPath.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FileTransferRecord &&
+          runtimeType == other.runtimeType &&
+          fileId == other.fileId &&
+          fileName == other.fileName &&
+          size == other.size &&
+          peer == other.peer &&
+          timestamp == other.timestamp &&
+          direction == other.direction &&
+          localPath == other.localPath;
+}
+
+/// 文件传输方向
+enum TransferDirection { send, receive }
+
+/// 文件传输进度（节流上报，字节数为绝对值）：由 swarm 在传输过程中发送给 Dart 展示。
+class TransferProgress {
+  final String fileId;
+  final String fileName;
+  final PlatformInt64 transferred;
+  final PlatformInt64 total;
+  final TransferDirection direction;
+
+  const TransferProgress({
+    required this.fileId,
+    required this.fileName,
+    required this.transferred,
+    required this.total,
+    required this.direction,
+  });
+
+  @override
+  int get hashCode =>
+      fileId.hashCode ^
+      fileName.hashCode ^
+      transferred.hashCode ^
+      total.hashCode ^
+      direction.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is TransferProgress &&
+          runtimeType == other.runtimeType &&
+          fileId == other.fileId &&
+          fileName == other.fileName &&
+          transferred == other.transferred &&
+          total == other.total &&
+          direction == other.direction;
 }

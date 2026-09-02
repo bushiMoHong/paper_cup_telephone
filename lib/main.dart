@@ -7,6 +7,8 @@ Future<void> main() async {
   await RustLib.init();
   AppState.instance.node; // 启动 p2p 节点
   AppState.instance.startEventLogging(); // 打印 p2p 连接事件日志
+  AppState.instance.startFileEventLogging(); // 文件传输完成记录落库
+  AppState.instance.startTransferProgressLogging(); // 实时传输进度
   runApp(const MyApp());
 }
 

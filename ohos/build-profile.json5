@@ -5,13 +5,13 @@
         "name": "default",
         "type": "HarmonyOS",
         "material": {
-          "certpath": "/Users/mohong/.ohos/config/default_ohos_vCuN1aKuxrD8dzz3dw4m4kUpJ6nNpEHl8APE12eKZPg=.cer",
+          "certpath": "/Users/mohong/.ohos/config/default_ohos_uHN0hIPXGz6D9qwiQYjfbls8DjKksdLsDuQOCFxTVss=.cer",
           "keyAlias": "debugKey",
-          "keyPassword": "00000019394B3382037384CB23B4E4F9B10BFC833A54FDF1EAD979C4F0A1DA686DE2ECC9D855DDF34B",
-          "profile": "/Users/mohong/.ohos/config/default_ohos_vCuN1aKuxrD8dzz3dw4m4kUpJ6nNpEHl8APE12eKZPg=.p7b",
+          "keyPassword": "00000019FD0B4EAD2015A16270FF23A2B668387167013B78CFD0C221B94D5AA46594DD2532D836D0B6",
+          "profile": "/Users/mohong/.ohos/config/default_ohos_uHN0hIPXGz6D9qwiQYjfbls8DjKksdLsDuQOCFxTVss=.p7b",
           "signAlg": "SHA256withECDSA",
-          "storeFile": "/Users/mohong/.ohos/config/default_ohos_vCuN1aKuxrD8dzz3dw4m4kUpJ6nNpEHl8APE12eKZPg=.p12",
-          "storePassword": "00000019D392CA9F44FB14E8EC90BB951BEE78D4CAA11DCF6F7D9B16A9A66635A6D83DA9CF05E7896C"
+          "storeFile": "/Users/mohong/.ohos/config/default_ohos_uHN0hIPXGz6D9qwiQYjfbls8DjKksdLsDuQOCFxTVss=.p12",
+          "storePassword": "0000001913BB57C909B22E941201D36DB183C4D7BA7B61FED474D0C23301480E61E4120514B81E55C7"
         }
       }
     ],
@@ -21,6 +21,7 @@
         "signingConfig": "default",
         "compatibleSdkVersion": "5.1.0(18)",
         "runtimeOS": "HarmonyOS",
+        "targetSdkVersion": "26.0.0"
       }
     ],
     "buildModeSet": [

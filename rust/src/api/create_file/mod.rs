@@ -15,6 +15,6 @@ pub async fn test_file() -> Result<(), String> {
     drop(file);
 
     remove_file(&path).await.map_err(|e| e.to_string())?;
-
+    
     Ok(())
 }

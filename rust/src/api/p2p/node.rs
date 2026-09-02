@@ -14,11 +14,42 @@ static RUNTIME: Lazy<Runtime> = Lazy::new(|| {
         .expect("Failed to create Tokio runtime")
 });
 
+/// 文件传输方向
+#[derive(Debug, Clone)]
+pub enum TransferDirection {
+    Send,
+    Receive,
+}
+
+/// 文件传输完成记录：传输结束后由 swarm 发送给 Dart 落库。
+#[derive(Debug, Clone)]
+pub struct FileTransferRecord {
+    pub file_id: String,
+    pub file_name: String,
+    pub size: i64,
+    pub peer: String,
+    pub timestamp: i64,
+    pub direction: TransferDirection,
+    pub local_path: String,
+}
+
+/// 文件传输进度（节流上报，字节数为绝对值）：由 swarm 在传输过程中发送给 Dart 展示。
+#[derive(Debug, Clone)]
+pub struct TransferProgress {
+    pub file_id: String,
+    pub file_name: String,
+    pub transferred: i64,
+    pub total: i64,
+    pub direction: TransferDirection,
+}
+
 #[flutter_rust_bridge::frb(opaque)]
 pub struct P2pNode {
     command_tx: mpsc::Sender<Command>,
     message_rx: Mutex<mpsc::Receiver<GreetRequest>>,
     event_rx: Mutex<mpsc::Receiver<String>>,
+    file_event_rx: Mutex<mpsc::Receiver<FileTransferRecord>>,
+    progress_rx: Mutex<mpsc::Receiver<TransferProgress>>,
     local_peer_id: PeerId,
 }
 
@@ -28,16 +59,27 @@ impl P2pNode {
         let (command_tx, command_rx) = mpsc::channel(64);
         let (message_tx, message_rx) = mpsc::channel(64);
         let (event_tx, event_rx) = mpsc::channel(256);
+        let (file_event_tx, file_event_rx) = mpsc::channel(64);
+        let (progress_tx, progress_rx) = mpsc::channel(256);
 
         let swarm = build_swarm();
         let local_peer_id = *swarm.local_peer_id();
 
-        RUNTIME.spawn(run(swarm, command_rx, message_tx, event_tx));
+        RUNTIME.spawn(run(
+            swarm,
+            command_rx,
+            message_tx,
+            event_tx,
+            file_event_tx,
+            progress_tx,
+        ));
 
         Self {
             command_tx,
             message_rx: Mutex::new(message_rx),
             event_rx: Mutex::new(event_rx),
+            file_event_rx: Mutex::new(file_event_rx),
+            progress_rx: Mutex::new(progress_rx),
             local_peer_id,
         }
     }
@@ -105,6 +147,14 @@ impl P2pNode {
 
     pub async fn next_event(&self) -> Option<String> {
         self.event_rx.lock().await.recv().await
+    }
+
+    pub async fn next_file_event(&self) -> Option<FileTransferRecord> {
+        self.file_event_rx.lock().await.recv().await
+    }
+
+    pub async fn next_transfer_progress(&self) -> Option<TransferProgress> {
+        self.progress_rx.lock().await.recv().await
     }
 
     async fn request<T>(
