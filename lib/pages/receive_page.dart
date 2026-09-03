@@ -66,7 +66,7 @@ class _ReceivePageState extends State<ReceivePage> {
         AppState.instance.setBound('所有本机 IPv6 地址');
         _toast('已开始监听所有本机 IPv6 地址');
       } else {
-        await node.stopListening(addrs: listenMultiaddrs());
+        await node.stopListening();
         AppState.instance.setBound('');
         _toast('已停止监听');
       }

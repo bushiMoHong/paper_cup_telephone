@@ -372,15 +372,14 @@ pub(crate) async fn run(
                             let _ = resp.send(Err(errors.join("; ")));
                         }
                     }
-                    Command::StopListening { addrs, resp } => {
+                    Command::StopListening { resp } => {
+                        // 停止时不再按地址匹配（监听器实际地址可能与请求地址不一致），
+                        // 直接挨个释放所有已注册的监听器。
                         let mut errors = Vec::new();
-                        for addr in addrs {
-                            if let Some((id, _)) = listener_ids.iter().find(|(_, a)| *a == addr) {
-                                if !swarm.remove_listener(*id) {
-                                    errors.push(format!("Failed to remove listener for {}", addr));
-                                }
-                            } else {
-                                errors.push(format!("{} not found", addr));
+                        for (id, addr) in listener_ids.drain(..) {
+                            let _ = event_tx.try_send(format!("[listen] remove_listener {addr}"));
+                            if !swarm.remove_listener(id) {
+                                errors.push(format!("Failed to remove listener for {addr}"));
                             }
                         }
                         if errors.is_empty() {

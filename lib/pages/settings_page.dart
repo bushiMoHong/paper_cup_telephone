@@ -37,7 +37,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Future<void> _stopListening() async {
     try {
-      await AppState.instance.node.stopListening(addrs: listenMultiaddrs());
+      await AppState.instance.node.stopListening();
       AppState.instance.setBound('');
       _toast('停止监听成功');
     } catch (e) {

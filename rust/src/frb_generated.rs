@@ -910,7 +910,6 @@ fn wire__crate__api__p2p__node__P2PNode_stop_listening_impl(
             let api_that = <RustOpaqueMoi<
                 flutter_rust_bridge::for_generated::RustAutoOpaqueInner<P2pNode>,
             >>::sse_decode(&mut deserializer);
-            let api_addrs = <Vec<String>>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| async move {
                 transform_result_sse::<_, String>(
@@ -932,11 +931,9 @@ fn wire__crate__api__p2p__node__P2PNode_stop_listening_impl(
                             }
                         }
                         let api_that_guard = api_that_guard.unwrap();
-                        let output_ok = crate::api::p2p::node::P2pNode::stop_listening(
-                            &*api_that_guard,
-                            api_addrs,
-                        )
-                        .await?;
+                        let output_ok =
+                            crate::api::p2p::node::P2pNode::stop_listening(&*api_that_guard)
+                                .await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,

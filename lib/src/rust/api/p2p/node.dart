@@ -49,7 +49,7 @@ abstract class P2PNode implements RustOpaqueInterface {
 
   Future<void> startListening({required List<String> addrs});
 
-  Future<void> stopListening({required List<String> addrs});
+  Future<void> stopListening();
 }
 
 /// 文件传输完成记录：传输结束后由 swarm 发送给 Dart 落库。

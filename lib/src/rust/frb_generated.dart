@@ -144,10 +144,7 @@ abstract class RustLibApi extends BaseApi {
     required List<String> addrs,
   });
 
-  Future<void> crateApiP2PNodeP2PNodeStopListening({
-    required P2PNode that,
-    required List<String> addrs,
-  });
+  Future<void> crateApiP2PNodeP2PNodeStopListening({required P2PNode that});
 
   List<String> crateApiGetIpv6GetLocalIpv6Addresses();
 
@@ -701,10 +698,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
-  Future<void> crateApiP2PNodeP2PNodeStopListening({
-    required P2PNode that,
-    required List<String> addrs,
-  }) {
+  Future<void> crateApiP2PNodeP2PNodeStopListening({required P2PNode that}) {
     return handler.executeNormal(
       NormalTask(
         callFfi: (port_) {
@@ -713,7 +707,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             that,
             serializer,
           );
-          sse_encode_list_String(addrs, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
@@ -726,7 +719,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: sse_decode_String,
         ),
         constMeta: kCrateApiP2PNodeP2PNodeStopListeningConstMeta,
-        argValues: [that, addrs],
+        argValues: [that],
         apiImpl: this,
       ),
     );
@@ -735,7 +728,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TaskConstMeta get kCrateApiP2PNodeP2PNodeStopListeningConstMeta =>
       const TaskConstMeta(
         debugName: "P2PNode_stop_listening",
-        argNames: ["that", "addrs"],
+        argNames: ["that"],
       );
 
   @override
@@ -1634,8 +1627,6 @@ class P2PNodeImpl extends RustOpaque implements P2PNode {
       .api
       .crateApiP2PNodeP2PNodeStartListening(that: this, addrs: addrs);
 
-  Future<void> stopListening({required List<String> addrs}) => RustLib
-      .instance
-      .api
-      .crateApiP2PNodeP2PNodeStopListening(that: this, addrs: addrs);
+  Future<void> stopListening() =>
+      RustLib.instance.api.crateApiP2PNodeP2PNodeStopListening(that: this);
 }

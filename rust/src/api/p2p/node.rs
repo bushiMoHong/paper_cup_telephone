@@ -97,12 +97,8 @@ impl P2pNode {
         self.request(|resp| Command::StartListening { addrs, resp }).await
     }
 
-    pub async fn stop_listening(&self, addrs: Vec<String>) -> Result<(), String> {
-        let addrs = addrs
-            .iter()
-            .map(|a| parse_multiaddr(a))
-            .collect::<Result<Vec<Multiaddr>, String>>()?;
-        self.request(|resp| Command::StopListening { addrs, resp }).await
+    pub async fn stop_listening(&self) -> Result<(), String> {
+        self.request(|resp| Command::StopListening { resp }).await
     }
 
     pub async fn dial(&self, addr: String) -> Result<(), String> {

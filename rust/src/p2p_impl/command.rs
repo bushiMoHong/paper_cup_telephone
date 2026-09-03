@@ -9,7 +9,6 @@ pub(crate) enum Command {
         resp: oneshot::Sender<Result<(), String>>,
     },
     StopListening {
-        addrs: Vec<Multiaddr>,
         resp: oneshot::Sender<Result<(), String>>,
     },
     Dial {
