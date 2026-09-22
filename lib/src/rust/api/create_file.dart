@@ -6,4 +6,5 @@
 import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-Future<void> testFile() => RustLib.instance.api.crateApiCreateFileTestFile();
+Future<void> testFile({required String dir}) =>
+    RustLib.instance.api.crateApiCreateFileTestFile(dir: dir);

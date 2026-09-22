@@ -1,17 +1,23 @@
 import 'package:flutter/foundation.dart';
 import 'package:paper_cup_telephone/db/database_helper.dart';
 import 'package:paper_cup_telephone/src/rust/api/p2p/node.dart';
+import 'package:paper_cup_telephone/utils/save_location.dart';
 
 import 'models/file_record.dart';
 import 'models/selected_item.dart';
 
 class AppState extends ChangeNotifier {
-  AppState._() {
-    refreshConnectedPeers();
-  }
+  AppState._();
   static final AppState instance = AppState._();
 
-  final P2PNode node = P2PNode.start();
+  late final P2PNode node;
+
+  /// 解析平台下载目录并启动 p2p 节点。main() 中在 runApp 前 await 一次。
+  Future<void> init() async {
+    final downloadDir = await resolveDefaultDownloadDirectory();
+    node = P2PNode.start(downloadDir: downloadDir);
+    refreshConnectedPeers();
+  }
 
   final List<SelectedItem> selectedItems = [];
 
@@ -141,6 +147,36 @@ class AppState extends ChangeNotifier {
       if (_completedTransfers.contains(p.fileId)) continue;
       transferProgress[p.fileId] = p;
       notifyListeners();
+    }
+  }
+
+  /// 持续消费 Rust 的待落盘文件请求，自动决定保存目标并回填
+  /// （默认下载目录，或安卓 SAF 目录下的新建文档 fd）。
+  void startPendingFileLogging() {
+    _pollPendingFiles();
+  }
+
+  Future<void> _pollPendingFiles() async {
+    while (true) {
+      final req = await node.nextPendingFile();
+      if (req == null) {
+        await Future.delayed(const Duration(milliseconds: 100));
+        continue;
+      }
+      try {
+        final target = await prepareSaveTarget(req.fileName);
+        await node.respondFileTarget(fileId: req.fileId, target: target);
+      } catch (e) {
+        debugPrint('[p2p-file] prepare/respond save target failed: $e');
+        try {
+          await node.respondFileTarget(
+            fileId: req.fileId,
+            target: const SaveTarget.fail(),
+          );
+        } catch (_) {
+          // 目标可能已超时清理，忽略
+        }
+      }
     }
   }
 }

@@ -101,9 +101,6 @@ class _$MessageKindCopyWithImpl<$Res, $Val extends MessageKind>
   final $Val _value;
   // ignore: unused_field
   final $Res Function($Val) _then;
-
-  /// Create a copy of MessageKind
-  /// with the given fields replaced by the non-null parameter values.
 }
 
 /// @nodoc
@@ -125,8 +122,6 @@ class __$$MessageKind_TextImplCopyWithImpl<$Res>
     $Res Function(_$MessageKind_TextImpl) _then,
   ) : super(_value, _then);
 
-  /// Create a copy of MessageKind
-  /// with the given fields replaced by the non-null parameter values.
   @pragma('vm:prefer-inline')
   @override
   $Res call({Object? content = null}) {
@@ -165,9 +160,7 @@ class _$MessageKind_TextImpl extends MessageKind_Text {
   @override
   int get hashCode => Object.hash(runtimeType, content);
 
-  /// Create a copy of MessageKind
-  /// with the given fields replaced by the non-null parameter values.
-  @JsonKey(includeFromJson: false, includeToJson: false)
+  @JsonKey(ignore: true)
   @override
   @pragma('vm:prefer-inline')
   _$$MessageKind_TextImplCopyWith<_$MessageKind_TextImpl> get copyWith =>
@@ -278,10 +271,7 @@ abstract class MessageKind_Text extends MessageKind {
   const MessageKind_Text._() : super._();
 
   String get content;
-
-  /// Create a copy of MessageKind
-  /// with the given fields replaced by the non-null parameter values.
-  @JsonKey(includeFromJson: false, includeToJson: false)
+  @JsonKey(ignore: true)
   _$$MessageKind_TextImplCopyWith<_$MessageKind_TextImpl> get copyWith =>
       throw _privateConstructorUsedError;
 }
@@ -305,8 +295,6 @@ class __$$MessageKind_FileBlockImplCopyWithImpl<$Res>
     $Res Function(_$MessageKind_FileBlockImpl) _then,
   ) : super(_value, _then);
 
-  /// Create a copy of MessageKind
-  /// with the given fields replaced by the non-null parameter values.
   @pragma('vm:prefer-inline')
   @override
   $Res call({
@@ -384,9 +372,7 @@ class _$MessageKind_FileBlockImpl extends MessageKind_FileBlock {
     const DeepCollectionEquality().hash(data),
   );
 
-  /// Create a copy of MessageKind
-  /// with the given fields replaced by the non-null parameter values.
-  @JsonKey(includeFromJson: false, includeToJson: false)
+  @JsonKey(ignore: true)
   @override
   @pragma('vm:prefer-inline')
   _$$MessageKind_FileBlockImplCopyWith<_$MessageKind_FileBlockImpl>
@@ -505,10 +491,7 @@ abstract class MessageKind_FileBlock extends MessageKind {
   int get blockIndex;
   int get totalBlocks;
   Uint8List get data;
-
-  /// Create a copy of MessageKind
-  /// with the given fields replaced by the non-null parameter values.
-  @JsonKey(includeFromJson: false, includeToJson: false)
+  @JsonKey(ignore: true)
   _$$MessageKind_FileBlockImplCopyWith<_$MessageKind_FileBlockImpl>
   get copyWith => throw _privateConstructorUsedError;
 }
@@ -532,8 +515,6 @@ class __$$MessageKind_AckImplCopyWithImpl<$Res>
     $Res Function(_$MessageKind_AckImpl) _then,
   ) : super(_value, _then);
 
-  /// Create a copy of MessageKind
-  /// with the given fields replaced by the non-null parameter values.
   @pragma('vm:prefer-inline')
   @override
   $Res call({Object? msgId = null}) {
@@ -572,9 +553,7 @@ class _$MessageKind_AckImpl extends MessageKind_Ack {
   @override
   int get hashCode => Object.hash(runtimeType, msgId);
 
-  /// Create a copy of MessageKind
-  /// with the given fields replaced by the non-null parameter values.
-  @JsonKey(includeFromJson: false, includeToJson: false)
+  @JsonKey(ignore: true)
   @override
   @pragma('vm:prefer-inline')
   _$$MessageKind_AckImplCopyWith<_$MessageKind_AckImpl> get copyWith =>
@@ -685,10 +664,7 @@ abstract class MessageKind_Ack extends MessageKind {
   const MessageKind_Ack._() : super._();
 
   String get msgId;
-
-  /// Create a copy of MessageKind
-  /// with the given fields replaced by the non-null parameter values.
-  @JsonKey(includeFromJson: false, includeToJson: false)
+  @JsonKey(ignore: true)
   _$$MessageKind_AckImplCopyWith<_$MessageKind_AckImpl> get copyWith =>
       throw _privateConstructorUsedError;
 }
@@ -712,8 +688,6 @@ class __$$MessageKind_FileReceivedImplCopyWithImpl<$Res>
     $Res Function(_$MessageKind_FileReceivedImpl) _then,
   ) : super(_value, _then);
 
-  /// Create a copy of MessageKind
-  /// with the given fields replaced by the non-null parameter values.
   @pragma('vm:prefer-inline')
   @override
   $Res call({
@@ -776,9 +750,7 @@ class _$MessageKind_FileReceivedImpl extends MessageKind_FileReceived {
   @override
   int get hashCode => Object.hash(runtimeType, fileId, fileName, localPath);
 
-  /// Create a copy of MessageKind
-  /// with the given fields replaced by the non-null parameter values.
-  @JsonKey(includeFromJson: false, includeToJson: false)
+  @JsonKey(ignore: true)
   @override
   @pragma('vm:prefer-inline')
   _$$MessageKind_FileReceivedImplCopyWith<_$MessageKind_FileReceivedImpl>
@@ -894,10 +866,7 @@ abstract class MessageKind_FileReceived extends MessageKind {
   String get fileId;
   String get fileName;
   String get localPath;
-
-  /// Create a copy of MessageKind
-  /// with the given fields replaced by the non-null parameter values.
-  @JsonKey(includeFromJson: false, includeToJson: false)
+  @JsonKey(ignore: true)
   _$$MessageKind_FileReceivedImplCopyWith<_$MessageKind_FileReceivedImpl>
   get copyWith => throw _privateConstructorUsedError;
 }

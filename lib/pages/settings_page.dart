@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:paper_cup_telephone/app_state.dart';
 import 'package:paper_cup_telephone/src/rust/api/create_file.dart';
 import 'package:paper_cup_telephone/src/rust/api/get_ipv6.dart';
 import 'package:paper_cup_telephone/utils/multiaddr.dart';
+import 'package:paper_cup_telephone/utils/save_location.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -93,14 +93,26 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Future<void> _testFile() async {
     try {
-      const platform = MethodChannel('samples.flutter.dev/downloadplugin');
-      await platform.invokeMethod<String>('getDownloadPermission');
-
-      await testFile();
+      final dir = await resolveDefaultDownloadDirectory();
+      await testFile(dir: dir);
       _toast('Rust 写入下载目录成功');
     } catch (e) {
       _toast('写入下载目录失败: $e');
     }
+  }
+
+  Future<void> _pickSaveDir() async {
+    try {
+      await pickSaveDirectory();
+      _toast('保存位置已更新');
+    } catch (e) {
+      _toast('选择目录失败: $e');
+    }
+  }
+
+  Future<void> _resetSaveDir() async {
+    await resetSaveLocation();
+    _toast('已恢复默认下载目录');
   }
 
   Future<void> _showListenAddrs() async {
@@ -203,21 +215,50 @@ class _SettingsPageState extends State<SettingsPage> {
           const SizedBox(height: 8),
           ElevatedButton(onPressed: _connect, child: const Text('连接对端')),
           const SizedBox(height: 8),
-          ElevatedButton(
-            onPressed: _showPeers,
-            child: const Text('查看已连接节点'),
-          ),
+          ElevatedButton(onPressed: _showPeers, child: const Text('查看已连接节点')),
           const SizedBox(height: 8),
-          ElevatedButton(
-            onPressed: _ping,
-            child: const Text('Ping 测试连接'),
-          ),
+          ElevatedButton(onPressed: _ping, child: const Text('Ping 测试连接')),
           const Divider(height: 32),
           Text('文件写入', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
-          ElevatedButton(
-            onPressed: _testFile,
-            child: const Text('测试写入下载目录'),
+          ElevatedButton(onPressed: _testFile, child: const Text('测试写入下载目录')),
+          const Divider(height: 32),
+          Text('保存位置', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 8),
+          ValueListenableBuilder<String?>(
+            valueListenable: saveLocationNotifier,
+            builder: (context, uri, _) {
+              final isCustom = uri != null && uri.isNotEmpty;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    isCustom ? '自定义目录: $uri' : '默认下载目录',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      if (supportsCustomSaveDir) ...[
+                        Expanded(
+                          child: ElevatedButton(
+                            onPressed: _pickSaveDir,
+                            child: const Text('选择文件夹'),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      Expanded(
+                        child: ElevatedButton(
+                          onPressed: isCustom ? _resetSaveDir : null,
+                          child: const Text('恢复默认'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              );
+            },
           ),
         ],
       ),

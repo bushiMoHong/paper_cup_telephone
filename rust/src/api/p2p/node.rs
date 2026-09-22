@@ -43,6 +43,27 @@ pub struct TransferProgress {
     pub direction: TransferDirection,
 }
 
+/// 接收文件的落盘目标，由 Dart 在收到 PendingFileRequest 后决定并回填。
+#[derive(Debug, Clone)]
+pub enum SaveTarget {
+    /// 使用节点启动时传入的默认下载目录（原文件名直接落盘）。
+    Default,
+    /// 写入 Android SAF 已创建的文档：fd 所有权移交 Rust（写入结束随状态 drop 关闭），
+    /// display_path 为文档的 content:// URI，仅用于完成记录展示。
+    Fd { fd: i32, display_path: String },
+    /// Dart 侧准备目标失败，放弃该文件（不向发送方请求任何分块）。
+    Fail,
+}
+
+/// 待处理文件请求：接收方收到文件元信息后发给 Dart，等待 Dart 决定保存目标。
+#[derive(Debug, Clone)]
+pub struct PendingFileRequest {
+    pub file_id: String,
+    pub file_name: String,
+    pub total_size: i64,
+    pub peer: String,
+}
+
 #[flutter_rust_bridge::frb(opaque)]
 pub struct P2pNode {
     command_tx: mpsc::Sender<Command>,
@@ -50,17 +71,19 @@ pub struct P2pNode {
     event_rx: Mutex<mpsc::Receiver<String>>,
     file_event_rx: Mutex<mpsc::Receiver<FileTransferRecord>>,
     progress_rx: Mutex<mpsc::Receiver<TransferProgress>>,
+    pending_rx: Mutex<mpsc::Receiver<PendingFileRequest>>,
     local_peer_id: PeerId,
 }
 
 impl P2pNode {
     #[flutter_rust_bridge::frb(sync)]
-    pub fn start() -> P2pNode {
+    pub fn start(download_dir: String) -> P2pNode {
         let (command_tx, command_rx) = mpsc::channel(64);
         let (message_tx, message_rx) = mpsc::channel(64);
         let (event_tx, event_rx) = mpsc::channel(256);
         let (file_event_tx, file_event_rx) = mpsc::channel(64);
         let (progress_tx, progress_rx) = mpsc::channel(256);
+        let (pending_tx, pending_rx) = mpsc::channel(64);
 
         let swarm = build_swarm();
         let local_peer_id = *swarm.local_peer_id();
@@ -72,6 +95,8 @@ impl P2pNode {
             event_tx,
             file_event_tx,
             progress_tx,
+            pending_tx,
+            download_dir,
         ));
 
         Self {
@@ -80,6 +105,7 @@ impl P2pNode {
             event_rx: Mutex::new(event_rx),
             file_event_rx: Mutex::new(file_event_rx),
             progress_rx: Mutex::new(progress_rx),
+            pending_rx: Mutex::new(pending_rx),
             local_peer_id,
         }
     }
@@ -151,6 +177,23 @@ impl P2pNode {
 
     pub async fn next_transfer_progress(&self) -> Option<TransferProgress> {
         self.progress_rx.lock().await.recv().await
+    }
+
+    pub async fn next_pending_file(&self) -> Option<PendingFileRequest> {
+        self.pending_rx.lock().await.recv().await
+    }
+
+    pub async fn respond_file_target(
+        &self,
+        file_id: String,
+        target: SaveTarget,
+    ) -> Result<(), String> {
+        self.request(|resp| Command::SetFileTarget {
+            file_id,
+            target,
+            resp,
+        })
+        .await
     }
 
     async fn request<T>(

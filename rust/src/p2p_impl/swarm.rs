@@ -14,10 +14,10 @@ use super::file_manager::{DownloadManager, FileManager};
 use std::path::PathBuf;
 use super::behaviour::{NodeBehaviour, NodeBehaviourEvent};
 use super::command::Command;
-use crate::api::create_file::DOWNLOAD_DIR;
 use crate::api::p2p::message::{FileChunkRequest, FileChunkResponse, FileMetaRequest, FileMetaResponse, GreetRequest, GreetResponse};
-use crate::api::p2p::node::{FileTransferRecord, TransferDirection, TransferProgress};
+use crate::api::p2p::node::{FileTransferRecord, PendingFileRequest, SaveTarget, TransferDirection, TransferProgress};
 use crate::p2p_impl::file_codec::FileChunkCodec;
+use crate::p2p_impl::file_manager::SaveTarget as FmSaveTarget;
 
 pub(crate) fn build_swarm() -> Swarm<NodeBehaviour> {
     libp2p::SwarmBuilder::with_new_identity()
@@ -78,8 +78,37 @@ fn current_timestamp() -> i64 {
         .unwrap_or(0)
 }
 
+/// 关闭一个未被消费的原始 fd（回填目标已过期等场景），避免泄漏。
+fn close_raw_fd(fd: i32) {
+    #[cfg(unix)]
+    {
+        use std::os::fd::FromRawFd;
+        // SAFETY: 此时 fd 的唯一所有权在本函数，包装后立即 drop 关闭一次。
+        drop(unsafe { std::fs::File::from_raw_fd(fd) });
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = fd;
+    }
+}
+
 /// 进度上报的最小间隔。
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(200);
+
+/// 等待 Dart 回填落盘目标的最长时间。
+const PENDING_TARGET_TTL: Duration = Duration::from_secs(60);
+/// 过期 pending 目标的清理周期。
+const PENDING_CLEANUP_INTERVAL: Duration = Duration::from_secs(30);
+
+/// 收到文件元信息、等待 Dart 回填落盘目标期间暂存的元信息。
+struct PendingTarget {
+    peer: PeerId,
+    file_name: String,
+    chunk_size: u64,
+    chunk_count: u64,
+    total_size: u64,
+    created_at: std::time::Instant,
+}
 
 pub(crate) async fn run(
     mut swarm: Swarm<NodeBehaviour>,
@@ -88,6 +117,8 @@ pub(crate) async fn run(
     event_tx: mpsc::Sender<String>,
     file_event_tx: mpsc::Sender<FileTransferRecord>,
     progress_tx: mpsc::Sender<TransferProgress>,
+    pending_tx: mpsc::Sender<PendingFileRequest>,
+    download_dir: String,
 ) {
     let mut file_manager = FileManager::new();
     let mut download_manager = DownloadManager::new();
@@ -99,6 +130,9 @@ pub(crate) async fn run(
     > = HashMap::new();
     let mut pending_pings: HashMap<PeerId, oneshot::Sender<Result<u64, String>>> = HashMap::new();
     let mut pending_share: HashMap<request_response::OutboundRequestId, oneshot::Sender<Result<(), String>>> = HashMap::new();
+    let mut pending_targets: HashMap<String, PendingTarget> = HashMap::new();
+    let mut cleanup_interval = tokio::time::interval(PENDING_CLEANUP_INTERVAL);
+    cleanup_interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
 
     let _ = event_tx.try_send("node started".to_string());
 
@@ -139,6 +173,17 @@ pub(crate) async fn run(
                         let _ = event_tx.try_send(format!("Disconnected from {peer_id}: {cause:?}"));
                         if let Some(tx) = pending_pings.remove(&peer_id) {
                             let _ = tx.send(Err("disconnected".to_string()));
+                        }
+                        // 对端断开：清理其尚未回填落盘目标的接收请求。
+                        let stale: Vec<String> = pending_targets
+                            .iter()
+                            .filter(|(_, p)| p.peer == peer_id)
+                            .map(|(id, _)| id.clone())
+                            .collect();
+                        for id in stale {
+                            pending_targets.remove(&id);
+                            let _ = event_tx
+                                .try_send(format!("Pending target {id} dropped (peer disconnected)"));
                         }
                     }
                     SwarmEvent::Behaviour(NodeBehaviourEvent::Ping(event)) => {
@@ -194,37 +239,35 @@ pub(crate) async fn run(
                             request_response::Event::Message { peer, message, .. } => {
                                 match message {
                                     request_response::Message::Request { request, channel, .. } => {
-                                        // 接收方：确认元信息，并开始主动拉取分块
+                                        // 接收方：确认元信息，登记等待 Dart 回填落盘目标
+                                        // （默认目录或 SAF fd），回填后才开始拉取分块。
                                         let response = FileMetaResponse { file_id: request.file_id.clone() };
                                         if let Err(e) = swarm.behaviour_mut().file_transfer.send_response(channel, response) {
                                             let _ = event_tx.try_send(format!("Failed to send file_meta response: {e:?}"));
                                         }
 
-                                        let dir = PathBuf::from(DOWNLOAD_DIR);
-                                        match download_manager.start(
+                                        pending_targets.insert(
                                             request.file_id.clone(),
-                                            &request.file_name,
-                                            peer,
-                                            request.chunk_size,
-                                            request.chunk_count,
-                                            request.total_size,
-                                            &dir,
-                                        ).await {
-                                            Ok(path) => {
-                                                let _ = event_tx.try_send(format!("Receiving file {} -> {}", request.file_name, path.display()));
-                                                let _ = progress_tx.try_send(TransferProgress {
-                                                    file_id: request.file_id.clone(),
-                                                    file_name: request.file_name.clone(),
-                                                    transferred: 0,
-                                                    total: request.total_size as i64,
-                                                    direction: TransferDirection::Receive,
-                                                });
-                                                let req = FileChunkRequest { file_id: request.file_id.clone(), chunk_index: 0 };
-                                                swarm.behaviour_mut().file_chunk.send_request(&peer, req);
-                                            }
-                                            Err(e) => {
-                                                let _ = event_tx.try_send(format!("Failed to create download file: {e}"));
-                                            }
+                                            PendingTarget {
+                                                peer,
+                                                file_name: request.file_name.clone(),
+                                                chunk_size: request.chunk_size,
+                                                chunk_count: request.chunk_count,
+                                                total_size: request.total_size,
+                                                created_at: std::time::Instant::now(),
+                                            },
+                                        );
+                                        let req = PendingFileRequest {
+                                            file_id: request.file_id.clone(),
+                                            file_name: request.file_name.clone(),
+                                            total_size: request.total_size as i64,
+                                            peer: peer.to_string(),
+                                        };
+                                        if pending_tx.try_send(req).is_err() {
+                                            let _ = event_tx.try_send(format!(
+                                                "WARN: pending target channel full for {}",
+                                                request.file_id
+                                            ));
                                         }
                                     }
                                     request_response::Message::Response { request_id, .. } => {
@@ -492,7 +535,89 @@ pub(crate) async fn run(
                         let request_id = swarm.behaviour_mut().file_transfer.send_request(&peer, request);
                         pending_share.insert(request_id, resp);
                     }
+                    Command::SetFileTarget { file_id, target, resp } => {
+                        let Some(pending) = pending_targets.remove(&file_id) else {
+                            // 回填目标已超时清理或从未登记：关闭迟到的 fd，避免泄漏。
+                            if let SaveTarget::Fd { fd, .. } = target {
+                                close_raw_fd(fd);
+                            }
+                            let _ = resp.send(Err(format!("no pending file target for {file_id}")));
+                            continue;
+                        };
+                        let fm_target = match target {
+                            SaveTarget::Default => {
+                                FmSaveTarget::DefaultDir(PathBuf::from(&download_dir))
+                            }
+                            SaveTarget::Fd { fd, display_path } => {
+                                #[cfg(unix)]
+                                {
+                                    FmSaveTarget::Fd {
+                                        raw_fd: fd,
+                                        display_path,
+                                    }
+                                }
+                                #[cfg(not(unix))]
+                                {
+                                    // Dart 只会在安卓上回填 Fd，桌面端理论不可达。
+                                    close_raw_fd(fd);
+                                    FmSaveTarget::DefaultDir(PathBuf::from(&download_dir))
+                                }
+                            }
+                            SaveTarget::Fail => {
+                                let _ = event_tx
+                                    .try_send(format!("Save target for {file_id} rejected by Dart"));
+                                let _ = resp.send(Ok(()));
+                                continue;
+                            }
+                        };
+                        match download_manager.start(
+                            file_id.clone(),
+                            &pending.file_name,
+                            pending.peer,
+                            pending.chunk_size,
+                            pending.chunk_count,
+                            pending.total_size,
+                            fm_target,
+                        )
+                        .await
+                        {
+                            Ok(path) => {
+                                let _ = event_tx.try_send(format!(
+                                    "Receiving file {} -> {}",
+                                    pending.file_name,
+                                    path.display()
+                                ));
+                                let _ = progress_tx.try_send(TransferProgress {
+                                    file_id: file_id.clone(),
+                                    file_name: pending.file_name.clone(),
+                                    transferred: 0,
+                                    total: pending.total_size as i64,
+                                    direction: TransferDirection::Receive,
+                                });
+                                let req = FileChunkRequest { file_id: file_id.clone(), chunk_index: 0 };
+                                swarm.behaviour_mut().file_chunk.send_request(&pending.peer, req);
+                                let _ = resp.send(Ok(()));
+                            }
+                            Err(e) => {
+                                let _ = event_tx.try_send(format!("Failed to create download file: {e}"));
+                                let _ = resp.send(Err(e.to_string()));
+                            }
+                        }
+                    }
                 }
+            }
+            _ = cleanup_interval.tick() => {
+                // 清理超时未回填的 pending 目标（Dart 侧失联等情况兜底）。
+                let now = std::time::Instant::now();
+                pending_targets.retain(|file_id, p| {
+                    if now.duration_since(p.created_at) > PENDING_TARGET_TTL {
+                        let _ = event_tx
+                            .try_send(format!("Pending target {file_id} timed out, dropped"));
+                        false
+                    } else {
+                        true
+                    }
+                });
             }
             else => break,
         }

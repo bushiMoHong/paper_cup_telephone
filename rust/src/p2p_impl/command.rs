@@ -2,6 +2,7 @@ use libp2p::{Multiaddr, PeerId};
 use tokio::sync::oneshot;
 
 use crate::api::p2p::message::GreetResponse;
+use crate::api::p2p::node::SaveTarget;
 
 pub(crate) enum Command {
     StartListening {
@@ -41,6 +42,12 @@ pub(crate) enum Command {
         peer: PeerId,
         file_path: String,
         chunk_size: u64,
-        resp: oneshot::Sender<Result<(), String>>,  
+        resp: oneshot::Sender<Result<(), String>>,
+    },
+    /// Dart 对 PendingFileRequest 的应答：指定该文件的落盘目标并启动下载。
+    SetFileTarget {
+        file_id: String,
+        target: SaveTarget,
+        resp: oneshot::Sender<Result<(), String>>,
     },
 }

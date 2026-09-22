@@ -40,7 +40,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 2064250142;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1573262257;
 
 // Section: executor
 
@@ -505,6 +505,64 @@ fn wire__crate__api__p2p__node__P2PNode_next_message_impl(
         },
     )
 }
+fn wire__crate__api__p2p__node__P2PNode_next_pending_file_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "P2PNode_next_pending_file",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<P2pNode>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, ()>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = Ok::<_, ()>(
+                            crate::api::p2p::node::P2pNode::next_pending_file(&*api_that_guard)
+                                .await,
+                        )?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
 fn wire__crate__api__p2p__node__P2PNode_next_transfer_progress_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -670,6 +728,68 @@ fn wire__crate__api__p2p__node__P2PNode_ping_impl(
         },
     )
 }
+fn wire__crate__api__p2p__node__P2PNode_respond_file_target_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "P2PNode_respond_file_target",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<P2pNode>,
+            >>::sse_decode(&mut deserializer);
+            let api_file_id = <String>::sse_decode(&mut deserializer);
+            let api_target = <crate::api::p2p::node::SaveTarget>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, String>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::api::p2p::node::P2pNode::respond_file_target(
+                            &*api_that_guard,
+                            api_file_id,
+                            api_target,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
 fn wire__crate__api__p2p__node__P2PNode_send_message_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -817,9 +937,11 @@ fn wire__crate__api__p2p__node__P2PNode_start_impl(
             };
             let mut deserializer =
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_download_dir = <String>::sse_decode(&mut deserializer);
             deserializer.end();
             transform_result_sse::<_, ()>((move || {
-                let output_ok = Ok::<_, ()>(crate::api::p2p::node::P2pNode::start())?;
+                let output_ok =
+                    Ok::<_, ()>(crate::api::p2p::node::P2pNode::start(api_download_dir))?;
                 std::result::Result::Ok(output_ok)
             })())
         },
@@ -1093,11 +1215,12 @@ fn wire__crate__api__create_file__test_file_impl(
             };
             let mut deserializer =
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_dir = <String>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| async move {
                 transform_result_sse::<_, String>(
                     (move || async move {
-                        let output_ok = crate::api::create_file::test_file().await?;
+                        let output_ok = crate::api::create_file::test_file(api_dir).await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -1271,6 +1394,19 @@ impl SseDecode for Option<crate::api::p2p::message::GreetRequest> {
     }
 }
 
+impl SseDecode for Option<crate::api::p2p::node::PendingFileRequest> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::p2p::node::PendingFileRequest>::sse_decode(
+                deserializer,
+            ));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<crate::api::p2p::node::TransferProgress> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1280,6 +1416,48 @@ impl SseDecode for Option<crate::api::p2p::node::TransferProgress> {
             ));
         } else {
             return None;
+        }
+    }
+}
+
+impl SseDecode for crate::api::p2p::node::PendingFileRequest {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_fileId = <String>::sse_decode(deserializer);
+        let mut var_fileName = <String>::sse_decode(deserializer);
+        let mut var_totalSize = <i64>::sse_decode(deserializer);
+        let mut var_peer = <String>::sse_decode(deserializer);
+        return crate::api::p2p::node::PendingFileRequest {
+            file_id: var_fileId,
+            file_name: var_fileName,
+            total_size: var_totalSize,
+            peer: var_peer,
+        };
+    }
+}
+
+impl SseDecode for crate::api::p2p::node::SaveTarget {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut tag_ = <i32>::sse_decode(deserializer);
+        match tag_ {
+            0 => {
+                return crate::api::p2p::node::SaveTarget::Default;
+            }
+            1 => {
+                let mut var_fd = <i32>::sse_decode(deserializer);
+                let mut var_displayPath = <String>::sse_decode(deserializer);
+                return crate::api::p2p::node::SaveTarget::Fd {
+                    fd: var_fd,
+                    display_path: var_displayPath,
+                };
+            }
+            2 => {
+                return crate::api::p2p::node::SaveTarget::Fail;
+            }
+            _ => {
+                unimplemented!("");
+            }
         }
     }
 }
@@ -1394,37 +1572,49 @@ fn pde_ffi_dispatcher_primary_impl(
             rust_vec_len,
             data_len,
         ),
-        9 => wire__crate__api__p2p__node__P2PNode_next_transfer_progress_impl(
+        9 => wire__crate__api__p2p__node__P2PNode_next_pending_file_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        11 => wire__crate__api__p2p__node__P2PNode_ping_impl(port, ptr, rust_vec_len, data_len),
-        12 => wire__crate__api__p2p__node__P2PNode_send_message_impl(
+        10 => wire__crate__api__p2p__node__P2PNode_next_transfer_progress_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        13 => {
+        12 => wire__crate__api__p2p__node__P2PNode_ping_impl(port, ptr, rust_vec_len, data_len),
+        13 => wire__crate__api__p2p__node__P2PNode_respond_file_target_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        14 => wire__crate__api__p2p__node__P2PNode_send_message_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        15 => {
             wire__crate__api__p2p__node__P2PNode_share_file_impl(port, ptr, rust_vec_len, data_len)
         }
-        15 => wire__crate__api__p2p__node__P2PNode_start_listening_impl(
+        17 => wire__crate__api__p2p__node__P2PNode_start_listening_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        16 => wire__crate__api__p2p__node__P2PNode_stop_listening_impl(
+        18 => wire__crate__api__p2p__node__P2PNode_stop_listening_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        19 => wire__crate__api__simple__init_app_impl(port, ptr, rust_vec_len, data_len),
-        20 => wire__crate__api__open_file__open_file_impl(port, ptr, rust_vec_len, data_len),
-        21 => wire__crate__api__create_file__test_file_impl(port, ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__simple__init_app_impl(port, ptr, rust_vec_len, data_len),
+        22 => wire__crate__api__open_file__open_file_impl(port, ptr, rust_vec_len, data_len),
+        23 => wire__crate__api__create_file__test_file_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -1437,12 +1627,12 @@ fn pde_ffi_dispatcher_sync_impl(
 ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
-        10 => wire__crate__api__p2p__node__P2PNode_peer_id_impl(ptr, rust_vec_len, data_len),
-        14 => wire__crate__api__p2p__node__P2PNode_start_impl(ptr, rust_vec_len, data_len),
-        17 => {
+        11 => wire__crate__api__p2p__node__P2PNode_peer_id_impl(ptr, rust_vec_len, data_len),
+        16 => wire__crate__api__p2p__node__P2PNode_start_impl(ptr, rust_vec_len, data_len),
+        19 => {
             wire__crate__api__get_ipv6__get_local_ipv6_addresses_impl(ptr, rust_vec_len, data_len)
         }
-        18 => wire__crate__api__simple__greet_impl(ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__simple__greet_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -1542,6 +1732,58 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::open_file::OpenedFileInfo>
     for crate::api::open_file::OpenedFileInfo
 {
     fn into_into_dart(self) -> crate::api::open_file::OpenedFileInfo {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::p2p::node::PendingFileRequest {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.file_id.into_into_dart().into_dart(),
+            self.file_name.into_into_dart().into_dart(),
+            self.total_size.into_into_dart().into_dart(),
+            self.peer.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::p2p::node::PendingFileRequest
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::p2p::node::PendingFileRequest>
+    for crate::api::p2p::node::PendingFileRequest
+{
+    fn into_into_dart(self) -> crate::api::p2p::node::PendingFileRequest {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::p2p::node::SaveTarget {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            crate::api::p2p::node::SaveTarget::Default => [0.into_dart()].into_dart(),
+            crate::api::p2p::node::SaveTarget::Fd { fd, display_path } => [
+                1.into_dart(),
+                fd.into_into_dart().into_dart(),
+                display_path.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
+            crate::api::p2p::node::SaveTarget::Fail => [2.into_dart()].into_dart(),
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::p2p::node::SaveTarget
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::p2p::node::SaveTarget>
+    for crate::api::p2p::node::SaveTarget
+{
+    fn into_into_dart(self) -> crate::api::p2p::node::SaveTarget {
         self
     }
 }
@@ -1713,12 +1955,54 @@ impl SseEncode for Option<crate::api::p2p::message::GreetRequest> {
     }
 }
 
+impl SseEncode for Option<crate::api::p2p::node::PendingFileRequest> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::p2p::node::PendingFileRequest>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<crate::api::p2p::node::TransferProgress> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <crate::api::p2p::node::TransferProgress>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for crate::api::p2p::node::PendingFileRequest {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.file_id, serializer);
+        <String>::sse_encode(self.file_name, serializer);
+        <i64>::sse_encode(self.total_size, serializer);
+        <String>::sse_encode(self.peer, serializer);
+    }
+}
+
+impl SseEncode for crate::api::p2p::node::SaveTarget {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        match self {
+            crate::api::p2p::node::SaveTarget::Default => {
+                <i32>::sse_encode(0, serializer);
+            }
+            crate::api::p2p::node::SaveTarget::Fd { fd, display_path } => {
+                <i32>::sse_encode(1, serializer);
+                <i32>::sse_encode(fd, serializer);
+                <String>::sse_encode(display_path, serializer);
+            }
+            crate::api::p2p::node::SaveTarget::Fail => {
+                <i32>::sse_encode(2, serializer);
+            }
+            _ => {
+                unimplemented!("");
+            }
         }
     }
 }

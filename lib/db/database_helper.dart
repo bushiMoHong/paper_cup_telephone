@@ -11,7 +11,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._();
 
   static const _dbName = 'paper_cup_telephone.db';
-  static const _dbVersion = 3;
+  static const _dbVersion = 4;
 
   Database? _db;
 
@@ -43,6 +43,7 @@ class DatabaseHelper {
       )
     ''');
     await _createFileTransfersTable(db);
+    await _createSettingsTable(db);
   }
 
   Future<void> _createFileTransfersTable(Database db) async {
@@ -60,6 +61,15 @@ class DatabaseHelper {
     ''');
   }
 
+  Future<void> _createSettingsTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS app_settings (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      )
+    ''');
+  }
+
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
     if (oldVersion < 2) {
       // v1 表结构包含未使用的文件/ACK 字段，重建为纯文本结构并迁移文本记录。
@@ -73,6 +83,9 @@ class DatabaseHelper {
     }
     if (oldVersion < 3) {
       await _createFileTransfersTable(db);
+    }
+    if (oldVersion < 4) {
+      await _createSettingsTable(db);
     }
   }
 
@@ -138,5 +151,29 @@ class DatabaseHelper {
   Future<int> clearFileRecords() async {
     final db = await database;
     return db.delete('file_transfers');
+  }
+
+  Future<String?> getSetting(String key) async {
+    final db = await database;
+    final rows = await db.query(
+      'app_settings',
+      where: 'key = ?',
+      whereArgs: [key],
+    );
+    if (rows.isEmpty) return null;
+    return rows.first['value'] as String?;
+  }
+
+  Future<void> setSetting(String key, String value) async {
+    final db = await database;
+    await db.insert('app_settings', {
+      'key': key,
+      'value': value,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  Future<void> deleteSetting(String key) async {
+    final db = await database;
+    await db.delete('app_settings', where: 'key = ?', whereArgs: [key]);
   }
 }

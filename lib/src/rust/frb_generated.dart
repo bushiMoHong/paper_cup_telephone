@@ -71,7 +71,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 2064250142;
+  int get rustContentHash => 1573262257;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -113,6 +113,10 @@ abstract class RustLibApi extends BaseApi {
     required P2PNode that,
   });
 
+  Future<PendingFileRequest?> crateApiP2PNodeP2PNodeNextPendingFile({
+    required P2PNode that,
+  });
+
   Future<TransferProgress?> crateApiP2PNodeP2PNodeNextTransferProgress({
     required P2PNode that,
   });
@@ -122,6 +126,12 @@ abstract class RustLibApi extends BaseApi {
   Future<BigInt> crateApiP2PNodeP2PNodePing({
     required P2PNode that,
     required String peer,
+  });
+
+  Future<void> crateApiP2PNodeP2PNodeRespondFileTarget({
+    required P2PNode that,
+    required String fileId,
+    required SaveTarget target,
   });
 
   Future<GreetResponse> crateApiP2PNodeP2PNodeSendMessage({
@@ -137,7 +147,7 @@ abstract class RustLibApi extends BaseApi {
     required String peer,
   });
 
-  P2PNode crateApiP2PNodeP2PNodeStart();
+  P2PNode crateApiP2PNodeP2PNodeStart({required String downloadDir});
 
   Future<void> crateApiP2PNodeP2PNodeStartListening({
     required P2PNode that,
@@ -154,7 +164,7 @@ abstract class RustLibApi extends BaseApi {
 
   Future<OpenedFileInfo> crateApiOpenFileOpenFile({required String path});
 
-  Future<void> crateApiCreateFileTestFile();
+  Future<void> crateApiCreateFileTestFile({required String dir});
 
   RustArcIncrementStrongCountFnType get rust_arc_increment_strong_count_P2PNode;
 
@@ -456,7 +466,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
-  Future<TransferProgress?> crateApiP2PNodeP2PNodeNextTransferProgress({
+  Future<PendingFileRequest?> crateApiP2PNodeP2PNodeNextPendingFile({
     required P2PNode that,
   }) {
     return handler.executeNormal(
@@ -471,6 +481,42 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             generalizedFrbRustBinding,
             serializer,
             funcId: 9,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opt_box_autoadd_pending_file_request,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiP2PNodeP2PNodeNextPendingFileConstMeta,
+        argValues: [that],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiP2PNodeP2PNodeNextPendingFileConstMeta =>
+      const TaskConstMeta(
+        debugName: "P2PNode_next_pending_file",
+        argNames: ["that"],
+      );
+
+  @override
+  Future<TransferProgress?> crateApiP2PNodeP2PNodeNextTransferProgress({
+    required P2PNode that,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerP2pNode(
+            that,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 10,
             port: port_,
           );
         },
@@ -501,7 +547,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             that,
             serializer,
           );
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 10)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 11)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -534,7 +580,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 11,
+            funcId: 12,
             port: port_,
           );
         },
@@ -555,6 +601,46 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
+  Future<void> crateApiP2PNodeP2PNodeRespondFileTarget({
+    required P2PNode that,
+    required String fileId,
+    required SaveTarget target,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerP2pNode(
+            that,
+            serializer,
+          );
+          sse_encode_String(fileId, serializer);
+          sse_encode_box_autoadd_save_target(target, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 13,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiP2PNodeP2PNodeRespondFileTargetConstMeta,
+        argValues: [that, fileId, target],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiP2PNodeP2PNodeRespondFileTargetConstMeta =>
+      const TaskConstMeta(
+        debugName: "P2PNode_respond_file_target",
+        argNames: ["that", "fileId", "target"],
+      );
+
+  @override
   Future<GreetResponse> crateApiP2PNodeP2PNodeSendMessage({
     required P2PNode that,
     required String peer,
@@ -573,7 +659,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 12,
+            funcId: 14,
             port: port_,
           );
         },
@@ -615,7 +701,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 13,
+            funcId: 15,
             port: port_,
           );
         },
@@ -637,12 +723,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
-  P2PNode crateApiP2PNodeP2PNodeStart() {
+  P2PNode crateApiP2PNodeP2PNodeStart({required String downloadDir}) {
     return handler.executeSync(
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 14)!;
+          sse_encode_String(downloadDir, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 16)!;
         },
         codec: SseCodec(
           decodeSuccessData:
@@ -650,14 +737,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: null,
         ),
         constMeta: kCrateApiP2PNodeP2PNodeStartConstMeta,
-        argValues: [],
+        argValues: [downloadDir],
         apiImpl: this,
       ),
     );
   }
 
   TaskConstMeta get kCrateApiP2PNodeP2PNodeStartConstMeta =>
-      const TaskConstMeta(debugName: "P2PNode_start", argNames: []);
+      const TaskConstMeta(
+        debugName: "P2PNode_start",
+        argNames: ["downloadDir"],
+      );
 
   @override
   Future<void> crateApiP2PNodeP2PNodeStartListening({
@@ -676,7 +766,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 15,
+            funcId: 17,
             port: port_,
           );
         },
@@ -710,7 +800,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 16,
+            funcId: 18,
             port: port_,
           );
         },
@@ -737,7 +827,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 17)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 19)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_list_String,
@@ -760,7 +850,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(name, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 18)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 20)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -785,7 +875,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 19,
+            funcId: 21,
             port: port_,
           );
         },
@@ -813,7 +903,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 20,
+            funcId: 22,
             port: port_,
           );
         },
@@ -832,15 +922,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "open_file", argNames: ["path"]);
 
   @override
-  Future<void> crateApiCreateFileTestFile() {
+  Future<void> crateApiCreateFileTestFile({required String dir}) {
     return handler.executeNormal(
       NormalTask(
         callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(dir, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 21,
+            funcId: 23,
             port: port_,
           );
         },
@@ -849,14 +940,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: sse_decode_String,
         ),
         constMeta: kCrateApiCreateFileTestFileConstMeta,
-        argValues: [],
+        argValues: [dir],
         apiImpl: this,
       ),
     );
   }
 
   TaskConstMeta get kCrateApiCreateFileTestFileConstMeta =>
-      const TaskConstMeta(debugName: "test_file", argNames: []);
+      const TaskConstMeta(debugName: "test_file", argNames: ["dir"]);
 
   RustArcIncrementStrongCountFnType
   get rust_arc_increment_strong_count_P2PNode => wire
@@ -909,6 +1000,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   GreetRequest dco_decode_box_autoadd_greet_request(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_greet_request(raw);
+  }
+
+  @protected
+  PendingFileRequest dco_decode_box_autoadd_pending_file_request(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_pending_file_request(raw);
+  }
+
+  @protected
+  SaveTarget dco_decode_box_autoadd_save_target(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_save_target(raw);
   }
 
   @protected
@@ -1011,9 +1114,51 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  PendingFileRequest? dco_decode_opt_box_autoadd_pending_file_request(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null
+        ? null
+        : dco_decode_box_autoadd_pending_file_request(raw);
+  }
+
+  @protected
   TransferProgress? dco_decode_opt_box_autoadd_transfer_progress(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_transfer_progress(raw);
+  }
+
+  @protected
+  PendingFileRequest dco_decode_pending_file_request(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return PendingFileRequest(
+      fileId: dco_decode_String(arr[0]),
+      fileName: dco_decode_String(arr[1]),
+      totalSize: dco_decode_i_64(arr[2]),
+      peer: dco_decode_String(arr[3]),
+    );
+  }
+
+  @protected
+  SaveTarget dco_decode_save_target(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    switch (raw[0]) {
+      case 0:
+        return SaveTarget_Default();
+      case 1:
+        return SaveTarget_Fd(
+          fd: dco_decode_i_32(raw[1]),
+          displayPath: dco_decode_String(raw[2]),
+        );
+      case 2:
+        return SaveTarget_Fail();
+      default:
+        throw Exception("unreachable");
+    }
   }
 
   @protected
@@ -1118,6 +1263,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_greet_request(deserializer));
+  }
+
+  @protected
+  PendingFileRequest sse_decode_box_autoadd_pending_file_request(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_pending_file_request(deserializer));
+  }
+
+  @protected
+  SaveTarget sse_decode_box_autoadd_save_target(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_save_target(deserializer));
   }
 
   @protected
@@ -1242,6 +1401,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  PendingFileRequest? sse_decode_opt_box_autoadd_pending_file_request(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_pending_file_request(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
   TransferProgress? sse_decode_opt_box_autoadd_transfer_progress(
     SseDeserializer deserializer,
   ) {
@@ -1251,6 +1423,42 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       return (sse_decode_box_autoadd_transfer_progress(deserializer));
     } else {
       return null;
+    }
+  }
+
+  @protected
+  PendingFileRequest sse_decode_pending_file_request(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_fileId = sse_decode_String(deserializer);
+    var var_fileName = sse_decode_String(deserializer);
+    var var_totalSize = sse_decode_i_64(deserializer);
+    var var_peer = sse_decode_String(deserializer);
+    return PendingFileRequest(
+      fileId: var_fileId,
+      fileName: var_fileName,
+      totalSize: var_totalSize,
+      peer: var_peer,
+    );
+  }
+
+  @protected
+  SaveTarget sse_decode_save_target(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var tag_ = sse_decode_i_32(deserializer);
+    switch (tag_) {
+      case 0:
+        return SaveTarget_Default();
+      case 1:
+        var var_fd = sse_decode_i_32(deserializer);
+        var var_displayPath = sse_decode_String(deserializer);
+        return SaveTarget_Fd(fd: var_fd, displayPath: var_displayPath);
+      case 2:
+        return SaveTarget_Fail();
+      default:
+        throw UnimplementedError('');
     }
   }
 
@@ -1373,6 +1581,24 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_pending_file_request(
+    PendingFileRequest self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_pending_file_request(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_save_target(
+    SaveTarget self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_save_target(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_transfer_progress(
     TransferProgress self,
     SseSerializer serializer,
@@ -1486,6 +1712,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_opt_box_autoadd_pending_file_request(
+    PendingFileRequest? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_pending_file_request(self, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_opt_box_autoadd_transfer_progress(
     TransferProgress? self,
     SseSerializer serializer,
@@ -1495,6 +1734,33 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_box_autoadd_transfer_progress(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_pending_file_request(
+    PendingFileRequest self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.fileId, serializer);
+    sse_encode_String(self.fileName, serializer);
+    sse_encode_i_64(self.totalSize, serializer);
+    sse_encode_String(self.peer, serializer);
+  }
+
+  @protected
+  void sse_encode_save_target(SaveTarget self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    switch (self) {
+      case SaveTarget_Default():
+        sse_encode_i_32(0, serializer);
+      case SaveTarget_Fd(fd: final fd, displayPath: final displayPath):
+        sse_encode_i_32(1, serializer);
+        sse_encode_i_32(fd, serializer);
+        sse_encode_String(displayPath, serializer);
+      case SaveTarget_Fail():
+        sse_encode_i_32(2, serializer);
     }
   }
 
@@ -1593,6 +1859,9 @@ class P2PNodeImpl extends RustOpaque implements P2PNode {
   Future<GreetRequest?> nextMessage() =>
       RustLib.instance.api.crateApiP2PNodeP2PNodeNextMessage(that: this);
 
+  Future<PendingFileRequest?> nextPendingFile() =>
+      RustLib.instance.api.crateApiP2PNodeP2PNodeNextPendingFile(that: this);
+
   Future<TransferProgress?> nextTransferProgress() => RustLib.instance.api
       .crateApiP2PNodeP2PNodeNextTransferProgress(that: this);
 
@@ -1601,6 +1870,15 @@ class P2PNodeImpl extends RustOpaque implements P2PNode {
 
   Future<BigInt> ping({required String peer}) =>
       RustLib.instance.api.crateApiP2PNodeP2PNodePing(that: this, peer: peer);
+
+  Future<void> respondFileTarget({
+    required String fileId,
+    required SaveTarget target,
+  }) => RustLib.instance.api.crateApiP2PNodeP2PNodeRespondFileTarget(
+    that: this,
+    fileId: fileId,
+    target: target,
+  );
 
   Future<GreetResponse> sendMessage({
     required String peer,

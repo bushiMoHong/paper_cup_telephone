@@ -57,6 +57,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   GreetRequest dco_decode_box_autoadd_greet_request(dynamic raw);
 
   @protected
+  PendingFileRequest dco_decode_box_autoadd_pending_file_request(dynamic raw);
+
+  @protected
+  SaveTarget dco_decode_box_autoadd_save_target(dynamic raw);
+
+  @protected
   TransferProgress dco_decode_box_autoadd_transfer_progress(dynamic raw);
 
   @protected
@@ -95,7 +101,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   GreetRequest? dco_decode_opt_box_autoadd_greet_request(dynamic raw);
 
   @protected
+  PendingFileRequest? dco_decode_opt_box_autoadd_pending_file_request(
+    dynamic raw,
+  );
+
+  @protected
   TransferProgress? dco_decode_opt_box_autoadd_transfer_progress(dynamic raw);
+
+  @protected
+  PendingFileRequest dco_decode_pending_file_request(dynamic raw);
+
+  @protected
+  SaveTarget dco_decode_save_target(dynamic raw);
 
   @protected
   TransferDirection dco_decode_transfer_direction(dynamic raw);
@@ -147,6 +164,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  PendingFileRequest sse_decode_box_autoadd_pending_file_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  SaveTarget sse_decode_box_autoadd_save_target(SseDeserializer deserializer);
+
+  @protected
   TransferProgress sse_decode_box_autoadd_transfer_progress(
     SseDeserializer deserializer,
   );
@@ -191,9 +216,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  PendingFileRequest? sse_decode_opt_box_autoadd_pending_file_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   TransferProgress? sse_decode_opt_box_autoadd_transfer_progress(
     SseDeserializer deserializer,
   );
+
+  @protected
+  PendingFileRequest sse_decode_pending_file_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  SaveTarget sse_decode_save_target(SseDeserializer deserializer);
 
   @protected
   TransferDirection sse_decode_transfer_direction(SseDeserializer deserializer);
@@ -253,6 +291,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_pending_file_request(
+    PendingFileRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_save_target(
+    SaveTarget self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_transfer_progress(
     TransferProgress self,
     SseSerializer serializer,
@@ -307,10 +357,25 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_pending_file_request(
+    PendingFileRequest? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_transfer_progress(
     TransferProgress? self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_pending_file_request(
+    PendingFileRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_save_target(SaveTarget self, SseSerializer serializer);
 
   @protected
   void sse_encode_transfer_direction(

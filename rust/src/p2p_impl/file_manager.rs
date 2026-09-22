@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use tokio::fs::File;
 use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt, SeekFrom};
@@ -117,6 +117,19 @@ impl FileManager {
 	}
 }
 
+/// 接收方落盘目标。
+pub enum SaveTarget {
+    /// 目录 + 原文件名（create_dir_all + 覆盖创建）。
+    DefaultDir(PathBuf),
+    /// SAF 已创建的文档 fd：所有权移交本管理器，写入结束随 DownloadState drop 关闭；
+    /// display_path（content:// URI）仅用于完成记录展示。
+    #[cfg(unix)]
+    Fd {
+        raw_fd: i32,
+        display_path: String,
+    },
+}
+
 /// 接收方下载状态
 pub struct DownloadState {
 	pub file: File,
@@ -141,7 +154,7 @@ impl DownloadManager {
 		Self::default()
 	}
 
-	/// 新建下载任务并创建本地文件，返回落盘路径。
+	/// 新建下载任务并创建本地文件，返回落盘路径（Fd 目标返回 display_path 供记录展示）。
 	pub async fn start(
 		&mut self,
 		file_id: String,
@@ -150,11 +163,28 @@ impl DownloadManager {
 		chunk_size: u64,
 		chunk_count: u64,
 		total_size: u64,
-		dir: &Path,
+		target: SaveTarget,
 	) -> io::Result<PathBuf> {
-		tokio::fs::create_dir_all(dir).await?;
-		let path = dir.join(file_name);
-		let file = File::create(&path).await?;
+		let (file, path) = match target {
+			SaveTarget::DefaultDir(dir) => {
+				tokio::fs::create_dir_all(&dir).await?;
+				let path = dir.join(file_name);
+				let file = File::create(&path).await?;
+				(file, path)
+			}
+			#[cfg(unix)]
+			SaveTarget::Fd {
+				raw_fd,
+				display_path,
+			} => {
+				use std::os::fd::FromRawFd;
+				// SAFETY: fd 由本进程经 ParcelFileDescriptor.detachFd() 获得，所有权随
+				// 本次包装移交 File，之后由 DownloadState 的 drop 关闭一次，无二次释放。
+				let std_file = unsafe { std::fs::File::from_raw_fd(raw_fd) };
+				let file = File::from_std(std_file);
+				(file, PathBuf::from(display_path))
+			}
+		};
 		self.downloads.insert(
 			file_id,
 			DownloadState {

@@ -6,9 +6,11 @@
 import '../../frb_generated.dart';
 import 'message.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
+import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
+part 'node.freezed.dart';
 
 // These functions are ignored because they are not marked as `pub`: `parse_multiaddr`, `parse_peer_id`, `request`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `fmt`, `fmt`, `fmt`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<P2pNode>>
 abstract class P2PNode implements RustOpaqueInterface {
@@ -28,11 +30,18 @@ abstract class P2PNode implements RustOpaqueInterface {
 
   Future<GreetRequest?> nextMessage();
 
+  Future<PendingFileRequest?> nextPendingFile();
+
   Future<TransferProgress?> nextTransferProgress();
 
   String peerId();
 
   Future<BigInt> ping({required String peer});
+
+  Future<void> respondFileTarget({
+    required String fileId,
+    required SaveTarget target,
+  });
 
   Future<GreetResponse> sendMessage({
     required String peer,
@@ -45,7 +54,8 @@ abstract class P2PNode implements RustOpaqueInterface {
     required String peer,
   });
 
-  static P2PNode start() => RustLib.instance.api.crateApiP2PNodeP2PNodeStart();
+  static P2PNode start({required String downloadDir}) => RustLib.instance.api
+      .crateApiP2PNodeP2PNodeStart(downloadDir: downloadDir);
 
   Future<void> startListening({required List<String> addrs});
 
@@ -94,6 +104,51 @@ class FileTransferRecord {
           timestamp == other.timestamp &&
           direction == other.direction &&
           localPath == other.localPath;
+}
+
+/// 待处理文件请求：接收方收到文件元信息后发给 Dart，等待 Dart 决定保存目标。
+class PendingFileRequest {
+  final String fileId;
+  final String fileName;
+  final PlatformInt64 totalSize;
+  final String peer;
+
+  const PendingFileRequest({
+    required this.fileId,
+    required this.fileName,
+    required this.totalSize,
+    required this.peer,
+  });
+
+  @override
+  int get hashCode =>
+      fileId.hashCode ^ fileName.hashCode ^ totalSize.hashCode ^ peer.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PendingFileRequest &&
+          runtimeType == other.runtimeType &&
+          fileId == other.fileId &&
+          fileName == other.fileName &&
+          totalSize == other.totalSize &&
+          peer == other.peer;
+}
+
+@freezed
+sealed class SaveTarget with _$SaveTarget {
+  const SaveTarget._();
+
+  /// 使用节点启动时传入的默认下载目录（原文件名直接落盘）。
+  const factory SaveTarget.default_() = SaveTarget_Default;
+
+  /// 写入 Android SAF 已创建的文档：fd 所有权移交 Rust（写入结束随状态 drop 关闭），
+  /// display_path 为文档的 content:// URI，仅用于完成记录展示。
+  const factory SaveTarget.fd({required int fd, required String displayPath}) =
+      SaveTarget_Fd;
+
+  /// Dart 侧准备目标失败，放弃该文件（不向发送方请求任何分块）。
+  const factory SaveTarget.fail() = SaveTarget_Fail;
 }
 
 /// 文件传输方向
