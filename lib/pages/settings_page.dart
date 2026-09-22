@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:paper_cup_telephone/app_state.dart';
 import 'package:paper_cup_telephone/src/rust/api/create_file.dart';
 import 'package:paper_cup_telephone/src/rust/api/get_ipv6.dart';
@@ -22,7 +23,13 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   void _toast(String msg) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  }
+
+  Future<void> _copyAddress(String address) async {
+    await Clipboard.setData(ClipboardData(text: address));
+    _toast('已复制: $address');
   }
 
   Future<void> _startListening() async {
@@ -171,13 +178,29 @@ class _SettingsPageState extends State<SettingsPage> {
           const SizedBox(height: 8),
           if (addresses.isEmpty)
             const Text('未找到非回环 IPv6 地址')
-          else
+          else ...[
+            Text(
+              '长按地址可复制',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 4),
             ...addresses.map(
-              (a) => Padding(
-                padding: const EdgeInsets.symmetric(vertical: 2),
-                child: Text(a),
+                  (a) => InkWell(
+                onLongPress: () => _copyAddress(a),
+                borderRadius: BorderRadius.circular(6),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+                  child: Row(
+                    children: [
+                      Expanded(child: Text(a)),
+                      const SizedBox(width: 8),
+                      const Icon(Icons.copy, size: 16),
+                    ],
+                  ),
+                ),
               ),
             ),
+          ],
           const Divider(height: 32),
           Text('监听', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
