@@ -1,4 +1,6 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:paper_cup_telephone/app_state.dart';
 import 'package:paper_cup_telephone/pages/home_page.dart';
 import 'package:paper_cup_telephone/src/rust/frb_generated.dart';
@@ -6,6 +8,12 @@ import 'package:paper_cup_telephone/utils/save_location.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized(); // runApp 前调用 MethodChannel 需要
+
+  if (Platform.isWindows || Platform.isLinux) {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  }
+
   await RustLib.init();
   await initSaveLocation(); // 恢复自定义保存目录
   await AppState.instance.init(); // 解析下载目录 → 启动 p2p 节点
